@@ -1,13 +1,18 @@
 ---
 name: office-document-regression
-description: >
-  Safely edit an existing Excel (.xlsx/.xlsm/.xls) or Word (.docx) file and
-  verify the result with TemplateGate before delivering it. Use for ANY
-  request to modify, update, fill in or correct an existing Office
-  document — quotes, invoices, order forms, reports, contracts, forms
-  (Excel・Word文書の編集・更新・修正・記入。見積書・請求書・発注書・
-  報告書・契約書など). Not needed when creating a brand-new document
-  from scratch.
+description: >-
+  Edits an existing Excel (.xlsx/.xlsm/.xls) or Word (.docx) file on a copy and
+  verifies it with the TemplateGate policy check before delivering it, so
+  formulas, formatting, charts and every other part outside the allowed edit
+  stay intact. Use for any request to modify, update, fill in or correct an
+  existing Office document — quotes, invoices, order forms, reports,
+  contracts, forms
+  (Excel・Word文書の編集・更新・修正・記入。見積書・請求書・発注書・報告書・契約書など)
+  — or when a `*.policy.yaml` or `templategate` is mentioned. Not needed when creating a brand-new document from scratch.
+license: MIT
+compatibility: >-
+  Requires the templategate CLI (Python 3.10+, `pip install templategate`,
+  or `templategate[xls]` for .xls files) and a shell to run it.
 ---
 
 # Office document regression check (TemplateGate)
@@ -15,7 +20,29 @@ description: >
 You are editing an Office document whose structure must not break. Follow
 this workflow exactly.
 
+## Before you start
+
+Check that the CLI is available:
+
+```bash
+templategate --version
+```
+
+If it is missing, install it with `pip install templategate` (or
+`pipx install templategate`). If your environment asks before installing
+packages, ask the user first.
+
 ## Workflow
+
+Copy this checklist and tick it off as you go:
+
+```
+- [ ] 1. Copy the original (baseline) to a candidate
+- [ ] 2. Read the policy
+- [ ] 3. Edit the candidate only
+- [ ] 4. Run templategate check
+- [ ] 5. Act on the exit code
+```
 
 1. **Never edit the original.** Copy it first:
    - baseline: the untouched original file
@@ -35,44 +62,59 @@ this workflow exactly.
      --policy <policy.yaml> --report json
    ```
 
-5. **Interpret the result:**
-   - exit code `0` (PASS): report the allowed changes to the user and deliver
-     the candidate file.
-   - exit code `1` (FAIL): read `violations[]` in the JSON. Each entry has
+5. **Act on the exit code:**
+   - `0` (PASS): report the allowed changes to the user and deliver the
+     candidate file.
+   - `1` (FAIL): read `violations[]` in the JSON. Each entry has
      `change.location` (e.g. `Sheet1!D8`), `change.attribute` (e.g.
-     `formula`), and `message`. Fix your edit so the violation disappears —
-     e.g. restore the destroyed formula — and re-run. If you cannot fix it,
-     deliver nothing: quarantine the candidate, show the violations to the
-     user, and let them decide.
+     `formula`) and `message`. Classify the failure (below), then follow the
+     retry loop. If you cannot fix it, deliver nothing: quarantine the
+     candidate, show the violations to the user, and let them decide.
+     For what `package#`, `markup` and other attributes mean, read
+     [references/reading-the-report.md](references/reading-the-report.md).
+   - `2`: an execution error (bad path, invalid policy, or a file that will
+     not open at all). Fix the invocation, not the document.
 
-     One broken cell often yields more than one entry: value and formula are
-     compared independently, so overwriting `=SUM(D4:D6)` with a literal
-     reports both a `value` violation and a `formula` one at the same
-     location. Restoring the formula clears both — fix the cause, not each
-     entry.
+## When it FAILs, classify before you react
 
-     A violation whose location starts with `package#` means part of the
-     document itself went missing or changed — attribute `charts`,
-     `pivot_tables`, `drawings` (shapes and textboxes), `comments`,
-     `embedded`, `custom_xml`, `parts` (anything else in the file, including
-     parts the tool does not model), or `links` (an external hyperlink
-     target). Read these as: **the library you edited with could not
-     represent that part, so it was dropped on save.** You usually cannot
-     repair this by editing the candidate further, because the content is
-     simply gone. Start over from a fresh copy of the baseline — and do not
-     re-save the candidate, which only compounds the loss.
+The first question is never "how do I fix this edit" — it is **whose limit
+did I just hit**.
 
-     A FAIL can also mean the candidate is *damaged*: it still opens as a
-     package but has lost parts it referenced. That is a failed check, not a
-     tool error, and it is not repairable by further editing.
+**Your mistake.** `text` or `value` violations at locations you deliberately
+edited. You changed something you were not allowed to change. Fix the edit
+and re-run. This is the only class that retrying helps. One broken cell can
+report both a `value` and a `formula` violation; restoring the formula clears
+both.
 
-     A `markup` violation means something structural changed inside that
-     block that is not its text and not its formatting — a footnote
-     reference or comment anchor that got dropped, a form field disabled, a
-     character style removed. Retyping the text will not fix it, because the
-     text was never the problem. Restart from the baseline.
-   - exit code `2`: an execution error (bad path, invalid policy, or a file
-     that will not open at all). Fix the invocation, not the document.
+**Your tool's ceiling.** `package#...`, `charts`, `images`, `parts`,
+`format`, `markup` or metadata violations you did not intend, usually far
+from where you were working. The library you are using cannot represent that
+part, so it dropped it on save. **This is deterministic — running the same
+library again produces the same loss.** Retrying is not a strategy. Escalate
+instead:
+
+1. Re-do the edit with real Excel or Word driven through COM (xlwings, or
+   the automation interface). It is the richest editor available and is on
+   any machine with Office installed.
+2. If only a value needs changing, edit the XML part inside the package
+   directly — by construction that touches nothing else.
+3. If neither is available, stop and hand the violation list to the human.
+   Say which tool you used and what it dropped. That is a useful report, not
+   a failure to finish.
+
+Do not try to repair a dropped part by editing the candidate further, and do
+not re-save it — the second save loses more than the first.
+
+**A different editor on each side.** Two differences are expected when the
+baseline was last saved by real Excel or Word and you edited with a library,
+or the other way round: computed cell values and chart caches you never
+touched, and the style and settings parts real Word rewrites the first time
+it saves a library-made document. The fix is the user's (widen the policy on
+computed ranges, or re-baseline). Read
+[references/mixed-editors.md](references/mixed-editors.md) before reporting
+it. Do not change the policy yourself. A drawing, chart or other part that
+disappeared because a library saved the file is not this case: it is damage,
+covered by your tool's ceiling above.
 
 ## The retry loop
 
@@ -84,73 +126,12 @@ baseline is the backup, and a failed candidate is a scratch file:
 3. Copy the baseline again, redo the edit, and re-run the check — using the
    previous report as your own feedback about what to avoid this time.
 4. If the same violation appears twice, the method you are using cannot
-   preserve that part of the file. Change the method, tell the user, and stop.
-   Do not change the policy.
+   preserve that part of the file. Change the method, tell the user, and
+   stop. Do not change the policy.
 
-## What the check can see
-
-Assume everything is visible. Beyond cell values and paragraph text, the check
-covers hidden rows and columns, sheet protection, manual-calculation mode,
-hyperlink targets even when the display text is unchanged, paragraph
-formatting, fields, bookmarks, content controls, text boxes (`sdt<N>` /
-`textbox<N>`), nested tables, and every package part in the file.
-
-Editing through tracked changes hides nothing: a tracked insertion is text on
-the page, so it is reported as a `text` change and a `revision` change.
-Anything in a block that no named attribute covers is still compared, under
-`markup`. There is no way to make an edit that the report will not mention.
-
-## If you are driving Excel itself
-
-Whenever the baseline and the candidate come from different tools, cells you
-never touched will differ — and that is expected, not damage. Excel
-recalculates dependent formulas and refreshes chart caches on every save; a
-library does the opposite and discards the cached results, leaving those cells
-empty until Excel next opens the file. So editing an Excel-authored workbook
-with openpyxl cascades just as much as editing through Excel does.
-
-If the policy allows only the cells you edited, a correct edit still FAILs.
-Report that to the user as a policy needing widening on the computed ranges,
-rather than assuming you broke the file. Do not edit the policy yourself.
-
-## If the document is opened in real Word
-
-The first time real Word saves a document that a library produced, it rewrites
-the scaffolding — style, numbering and settings parts, footnote and endnote
-parts it adds, legacy parts it drops. That is a one-time re-authoring, not
-damage you caused, and it looks alarming because it is many parts at once.
-Word-to-Word saves after that report nothing.
-
-If you see it, say so and stop: the fix is for the user to re-baseline (save
-once in Word and adopt that file as the baseline), which is their call, not
-yours. Do not widen the policy to absorb it.
-
-## When it FAILs, classify before you react
-
-The first question is never "how do I fix this edit" — it is **whose limit did
-I just hit**.
-
-**Your mistake.** `text` or `value` violations at locations you deliberately
-edited. You changed something you were not allowed to change. Fix the edit and
-re-run. This is the only class that retrying helps.
-
-**Your tool's ceiling.** `package#...`, `charts`, `images`, `parts`, `format`
-or metadata violations you did not intend, usually far from where you were
-working. The library you are using cannot represent that part, so it dropped
-it on save. **This is deterministic — running the same library again produces
-the same loss.** Retrying is not a strategy. Escalate instead:
-
-1. Re-do the edit with real Excel or Word driven through COM (xlwings, or the
-   automation interface). It is the richest editor available and is on any
-   machine with Office installed.
-2. If only a value needs changing, edit the XML part inside the package
-   directly — by construction that touches nothing else.
-3. If neither is available, stop and hand the violation list to the human.
-   Say which tool you used and what it dropped. That is a useful report, not
-   a failure to finish.
-
-Do not try to repair a dropped part by editing the candidate further, and do
-not re-save it — the second save loses more than the first.
+Assume the check sees everything: hidden rows, hyperlink targets, tracked
+changes, text boxes and every package part. There is no way to make an edit
+that the report will not mention.
 
 ## Hard rules
 
@@ -160,12 +141,12 @@ not re-save it — the second save loses more than the first.
 - **NEVER run `templategate suggest` to widen the policy governing your own
   edit.** `suggest` drafts a policy from an edit a *human* has reviewed and
   approved. Pointing it at your own candidate and adopting the result would
-  make you the author of the rules you are judged by, which defeats the whole
-  arrangement — the check would then only confirm that you did what you did.
-  If the user asks you to run it, draft from an edit they have approved,
-  write it to a file, and leave adopting it to them.
-- **NEVER deliver a candidate that fails the check** without telling the user
-  it failed and why.
+  make you the author of the rules you are judged by, which defeats the
+  whole arrangement — the check would then only confirm that you did what
+  you did. If the user asks you to run it, draft from an edit they have
+  approved, write it to a file, and leave adopting it to them.
+- **NEVER deliver a candidate that fails the check** without telling the
+  user it failed and why.
 - Do not "fix" unexpected diffs by re-saving the baseline or swapping files.
 - If the check reports formula/format/VBA violations you did not intend, or
   any `package#` violation, assume your editing tool corrupted the file —

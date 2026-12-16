@@ -489,10 +489,50 @@ one run stays readable to somebody else without unsetting a variable the rest
 of the job depends on. The JSON report never moves: agents and CI parse it as
 a contract, in English, whatever `--lang` says.
 
+### Seeing the changes in the document itself
+
+A report says *what* changed; a review copy shows *where*. `review` writes
+the edited document again, in its own format, with every change marked in
+place and listed — so the person signing off can open it in Excel or Word:
+
+```bash
+templategate review --baseline plan.xlsx --candidate plan.edited.xlsx
+# -> plan.edited_changes.xlsx
+templategate review --baseline contract.docx --candidate contract.edited.docx --lang ja
+# -> contract.edited_修正点.docx
+```
+
+- **Excel:** changed cells are marked, each with a note giving the old and new
+  value, and a `TemplateGate changes` sheet (`修正点一覧` with `--lang ja`) is
+  added in front, listing every change with a link to its cell.
+- **Word:** paragraphs are aligned against the baseline and only the words that
+  differ are marked — added words on the candidate's own runs, removed words
+  put back where they were, struck through. A list of every change, formatting
+  and page setup included, goes at the end.
+
+`--mark` picks how changes are marked, because a template that is already full
+of red text would hide red marks:
+
+| `--mark` | Excel | Word |
+|---|---|---|
+| `fill` (default) | shade the cell | highlight the words |
+| `font` | colour the cell's text | colour and underline the words |
+| `border` | box the cell | box the words |
+| `tracked` | — | real tracked changes, to accept or reject in Word |
+| `none` | no marks; the list sheet only | no marks; the list only |
+
+For `fill`, `font` and `border` the colour is the first of a short palette
+that the document does not already use. The baseline and the candidate are
+only ever read; the copy is a new file, and `review` refuses to overwrite
+either input or an existing file (pass `--force` for the latter). The Excel
+copy is rewritten with openpyxl, so charts and other parts openpyxl cannot
+write back may be missing from it — it is for reading, not for shipping.
+
 Other commands:
 
 ```bash
 templategate diff --baseline a.xlsx --candidate b.xlsx   # list every change, no policy
+templategate review --baseline a.xlsx --candidate b.xlsx # copy of b with its changes marked
 templategate snapshot file.docx                           # dump the structural snapshot
 ```
 
@@ -579,6 +619,11 @@ result = templategate.check("baseline.xlsx", "candidate.xlsx", "policy.yaml")
 if not result.passed:
     for v in result.violations:
         print(v.change.location, v.change.attribute, v.message)
+
+# A copy of the candidate with its changes marked (see "review" above).
+copy = templategate.review_copy("baseline.xlsx", "candidate.xlsx",
+                                lang="ja", mark="fill")
+print(copy.path, len(copy.changes))
 ```
 
 ## For AI agents
@@ -588,22 +633,33 @@ that teaches an agent the safe workflow: edit a copy, run
 `templategate check`, interpret the JSON report, and **never** edit the
 policy to make a failing check pass.
 
-It uses the open Agent Skills format (`SKILL.md`), supported natively by
-Claude Code, Codex, ChatGPT / ChatGPT Work and a growing list of other
-agents (Gemini CLI, Cursor, GitHub Copilot, ...). Installing it is copying
-one directory; after that it triggers by itself whenever the agent is asked
-to edit an Office document — the frontmatter `description` is the trigger,
-no prompt or `AGENTS.md` wiring needed.
+It uses the open [Agent Skills](https://agentskills.io/specification) format
+(`SKILL.md`, with detail in `references/` that the agent reads only when a
+check fails), supported natively by Claude Code, Codex, ChatGPT / ChatGPT
+Work and a growing list of other agents (Gemini CLI, Cursor, GitHub
+Copilot, ...). Once installed it triggers by itself whenever the agent is
+asked to edit an Office document — the frontmatter `description` is the
+trigger, no prompt or `AGENTS.md` wiring needed. The skill runs the
+`templategate` CLI, so install the package too.
 
-- **Claude Code** — `.claude/skills/` in the project, or `~/.claude/skills/`
-  for every project:
+- **Claude Code** — this repository is also a plugin marketplace. Add it and
+  install the plugin:
+
+  ```text
+  /plugin marketplace add kousunh/TemplateGate
+  /plugin install templategate@templategate
+  ```
+
+  Updates arrive with `/plugin marketplace update templategate`. To vendor
+  the skill instead, copy the directory into `.claude/skills/` in the
+  project, or `~/.claude/skills/` for every project:
 
   ```bash
   cp -r skills/office-document-regression .claude/skills/
   ```
 
 - **Codex** — `.agents/skills/` in the repository (auto-discovered from the
-  working directory up to the repo root), or `~/.codex/skills/` for every
+  working directory up to the repo root), or `~/.agents/skills/` for every
   project:
 
   ```bash
@@ -613,8 +669,16 @@ no prompt or `AGENTS.md` wiring needed.
 - **ChatGPT / ChatGPT Work** — add the skill folder through the Skills
   feature; a workspace admin can share it with the whole team.
 
-- **Other agents** — most read either `.agents/skills/` or their own
-  equivalent of the same directory; check the tool's skills documentation.
+- **Any other skills-capable agent** — the [`skills`](https://github.com/vercel-labs/skills)
+  CLI reads this repository's marketplace file and copies the skill into the
+  agent's own skills directory (`-g` for every project, `-a <agent>` to pick
+  the agent):
+
+  ```bash
+  npx skills add kousunh/TemplateGate
+  ```
+
+  Or copy the directory to wherever the agent's skills documentation says.
 
 The strongest deployment is committing the skill into the *document*
 repository itself, next to the baseline and the policy:

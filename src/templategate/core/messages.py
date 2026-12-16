@@ -231,6 +231,65 @@ CATALOG: dict[str, dict[str, str]] = {
         "value.no": "no",
         "value.pixels": "{width}x{height} pixels",
         "value.cells": "{width}x{height}",
+        # --- review copy ---
+        "review.file_suffix": "changes",
+        "review.sheet_name": "TemplateGate changes",
+        "review.title": "TemplateGate review copy",
+        "review.baseline": "Original: {name}",
+        "review.candidate": "Edited: {name}",
+        "review.count": "Changes: {count}",
+        "review.no_changes": "No changes were found.",
+        "review.notice.excel": ("This copy is for review only. The edited file "
+                                "itself was not changed. Charts and other parts "
+                                "the spreadsheet library cannot rewrite may be "
+                                "missing from this copy."),
+        "review.notice.word": ("This copy is for review only. The edited file "
+                               "itself was not changed. Every change is listed "
+                               "at the end."),
+        "review.banner.word": ("TemplateGate review copy. Changes marked: "
+                               "{count}. The full list is at the end."),
+        "review.legend.fill": "Changed cells are shaded like this line.",
+        "review.legend.font": "Changed cells use the text colour of this line.",
+        "review.legend.border": "Changed cells have a border like this line.",
+        "review.legend.none": "Cells are not marked; use the links below.",
+        "review.legend.word.fill": ("Added text is highlighted; removed text is "
+                                    "highlighted and struck through."),
+        "review.legend.word.font": ("Added text is coloured and underlined; "
+                                    "removed text is coloured and struck through."),
+        "review.legend.word.border": ("Added text is boxed; removed text is boxed "
+                                      "and struck through."),
+        "review.legend.word.tracked": ("Changes are tracked changes: accept or "
+                                       "reject them in Word's Review tab."),
+        "review.legend.word.none": "The text is not marked; see the list below.",
+        "review.col.no": "No.",
+        "review.col.location": "Location",
+        "review.col.kind": "What changed",
+        "review.col.before": "Before",
+        "review.col.after": "After",
+        "review.col.detail": "Note",
+        "review.note.title": "TemplateGate: changed",
+        "review.note.line": "{kind}: {old} -> {new}",
+        "review.attr.value": "value",
+        "review.attr.formula": "formula",
+        "review.attr.format": "format",
+        "review.attr.merge": "merged cells",
+        "review.attr.text": "text",
+        "review.attr.style": "style",
+        "review.attr.paragraph_format": "paragraph format",
+        "review.attr.table": "table",
+        "review.attr.header_footer": "header/footer",
+        "review.attr.section": "page setup",
+        "review.attr.sheet_structure": "sheet",
+        "review.attr.images": "image",
+        "review.attr.defined_names": "defined name",
+        "review.attr.conditional_formatting": "conditional formatting",
+        "review.attr.data_validation": "data validation",
+        "review.attr.print_settings": "print settings",
+        "review.same_path": ("the review copy would overwrite {path}, one of the "
+                             "documents being compared; choose another --output"),
+        "review.exists": "{path} already exists, not overwriting (use --force)",
+        "review.bad_mark": "--mark {mark} is not available for {target} documents",
+        "cli.review_written": "review copy written to {path} (changes: {count})",
     },
     "ja": {
         # --- report frame ---
@@ -433,6 +492,65 @@ CATALOG: dict[str, dict[str, str]] = {
         "value.no": "いいえ",
         "value.pixels": "{width}x{height} ピクセル",
         "value.cells": "{width}x{height}",
+        # --- review copy ---
+        "review.file_suffix": "修正点",
+        "review.sheet_name": "修正点一覧",
+        "review.title": "TemplateGate 修正点の確認用ファイル",
+        "review.baseline": "変更前: {name}",
+        "review.candidate": "変更後: {name}",
+        "review.count": "変更: {count} 件",
+        "review.no_changes": "変更はありません。",
+        "review.notice.excel": ("このファイルは確認用の写しです。変更後のファイル"
+                                "そのものは書き換えていません。グラフなど、表計算"
+                                "ライブラリが書き戻せない部分はこの写しから抜けて"
+                                "いることがあります。"),
+        "review.notice.word": ("このファイルは確認用の写しです。変更後のファイル"
+                               "そのものは書き換えていません。変更の一覧は末尾に"
+                               "あります。"),
+        "review.banner.word": ("TemplateGate 確認用の写し: 変更 {count} 件に印を"
+                               "付けています。一覧は末尾にあります。"),
+        "review.legend.fill": "変更されたセルは、この行と同じ色で塗っています。",
+        "review.legend.font": "変更されたセルは、この行と同じ文字色にしています。",
+        "review.legend.border": "変更されたセルは、この行と同じ枠線で囲んでいます。",
+        "review.legend.none": "セルには印を付けていません。下のリンクから移動できます。",
+        "review.legend.word.fill": ("追加された文字は蛍光ペン、削除された文字は"
+                                    "蛍光ペンと取り消し線で示しています。"),
+        "review.legend.word.font": ("追加された文字は色付きの下線、削除された文字は"
+                                    "色付きの取り消し線で示しています。"),
+        "review.legend.word.border": ("追加された文字は枠で囲み、削除された文字は"
+                                      "枠と取り消し線で示しています。"),
+        "review.legend.word.tracked": ("変更は変更履歴として入れています。Word の"
+                                       "「校閲」タブで承諾・元に戻すができます。"),
+        "review.legend.word.none": "本文には印を付けていません。下の一覧をご覧ください。",
+        "review.col.no": "No.",
+        "review.col.location": "場所",
+        "review.col.kind": "変わったもの",
+        "review.col.before": "変更前",
+        "review.col.after": "変更後",
+        "review.col.detail": "補足",
+        "review.note.title": "TemplateGate: 変更あり",
+        "review.note.line": "{kind}: {old} → {new}",
+        "review.attr.value": "値",
+        "review.attr.formula": "数式",
+        "review.attr.format": "書式",
+        "review.attr.merge": "セル結合",
+        "review.attr.text": "文字",
+        "review.attr.style": "スタイル",
+        "review.attr.paragraph_format": "段落書式",
+        "review.attr.table": "表",
+        "review.attr.header_footer": "ヘッダー・フッター",
+        "review.attr.section": "ページ設定",
+        "review.attr.sheet_structure": "シート",
+        "review.attr.images": "画像",
+        "review.attr.defined_names": "名前の定義",
+        "review.attr.conditional_formatting": "条件付き書式",
+        "review.attr.data_validation": "入力規則",
+        "review.attr.print_settings": "印刷設定",
+        "review.same_path": ("確認用ファイルの出力先 {path} は比較中のファイルです。"
+                             "上書きしないよう、別の --output を指定してください"),
+        "review.exists": "{path} は既にあるため上書きしません(--force で上書き)",
+        "review.bad_mark": "--mark {mark} は {target} の文書では使えません",
+        "cli.review_written": "確認用ファイルを {path} に書き出しました(変更 {count} 件)",
     },
 }
 

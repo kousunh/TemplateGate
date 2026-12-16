@@ -1,0 +1,308 @@
+"""Review copy of an edited workbook: changed cells marked, plus a list sheet.
+
+The copy is rebuilt with openpyxl from the *candidate*, so it looks like the
+edited file and not like the template.  openpyxl cannot write back every part
+of a workbook (charts and slicers are the usual casualties), which is fine
+for a reading aid and is said so on the list sheet; the files being compared
+are only ever read.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from copy import copy
+from pathlib import Path
+
+from openpyxl import load_workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, MergedCell
+from openpyxl.comments import Comment
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils.cell import get_column_letter, range_boundaries
+from openpyxl.worksheet.hyperlink import Hyperlink
+
+from ..core.messages import Translator
+from ..core.model import (
+    ATTR_FORMAT,
+    ATTR_FORMULA,
+    ATTR_MERGE,
+    ATTR_SHEET_STRUCTURE,
+    ATTR_VALUE,
+    Change,
+)
+from ..core.selector import normalize
+from . import common
+
+# Attributes that belong to the cells they name.  Conditional formatting and
+# data validation also name ranges, but those are often whole columns, and
+# shading a million cells would bury the edit instead of showing it.
+_CELL_ATTRIBUTES = (ATTR_VALUE, ATTR_FORMULA, ATTR_FORMAT, ATTR_MERGE)
+
+# Light, print-friendly shades, the warning tone first.  The first one the
+# workbook does not already use is taken, so a template that is full of pink
+# cells gets a mark that still stands out.
+FILL_COLOURS = ("FFC7CE", "FFEB9C", "C6EFCE", "BDD7EE", "E4DFEC", "F8CBAD")
+# Strong colours for text and borders, red first for the same reason.
+LINE_COLOURS = ("FF0000", "0070C0", "7030A0", "00B050", "FF00FF", "C65911")
+
+# Cells whose marks cost more than they tell: past this many in one range
+# (a merge across a whole block, say) only the top-left cell is marked.
+_MAX_RANGE_CELLS = 400
+
+
+def write_review(baseline: Path, candidate: Path, output: Path, *,
+                 changes: list[Change], mark: str, t: Translator, overwrite: bool = False) -> str | None:
+    keep_vba = candidate.suffix.lower() == ".xlsm"
+    wb = load_workbook(candidate, keep_vba=keep_vba, rich_text=True)
+
+    colour = _pick_colour(wb, mark)
+    sheets = {normalize(ws.title): ws for ws in wb.worksheets}
+    renamed = _renames(changes)
+    per_cell: dict[tuple[str, str], list[Change]] = defaultdict(list)
+    links: dict[int, tuple[str, str]] = {}
+
+    for index, change in enumerate(changes):
+        target = _cell_target(change, sheets, renamed)
+        if target is None:
+            continue
+        ws, cells = target
+        # Only the anchor of a merged range can carry a comment.
+        cells = list(dict.fromkeys(_anchor(ws, coord) for coord in cells))
+        links[index] = (ws.title, cells[0])
+        if change.attribute not in _CELL_ATTRIBUTES:
+            continue
+        for coord in cells:
+            per_cell[(ws.title, coord)].append(change)
+
+    for (title, coord), cell_changes in per_cell.items():
+        cell = wb[title][coord]
+        _mark(cell, mark, colour)
+        _annotate(cell, cell_changes, t)
+
+    _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t)
+    common.save_atomically(output, wb.save, overwrite=overwrite)
+    return colour
+
+
+# --- where a change lives --------------------------------------------------
+
+def _anchor(ws, coord: str) -> str:
+    if isinstance(ws[coord], MergedCell):
+        for merged in ws.merged_cells.ranges:
+            if coord in merged:
+                return merged.start_cell.coordinate
+    return coord
+
+
+def _renames(changes: list[Change]) -> dict[str, str]:
+    """Baseline sheet name -> candidate sheet name, for renamed sheets.
+
+    Cell changes on a renamed sheet are reported under the baseline name, so
+    that a policy written against the template still applies; the copy is the
+    candidate, where the sheet carries its new name.
+    """
+    out: dict[str, str] = {}
+    for change in changes:
+        if (change.attribute == ATTR_SHEET_STRUCTURE
+                and change.location.startswith("sheet:")
+                and change.old == "present" and isinstance(change.new, str)
+                and change.new != "present"):
+            out[normalize(change.location[len("sheet:"):])] = normalize(change.new)
+    return out
+
+
+def split_location(location: str) -> tuple[str, str] | None:
+    """``'My Sheet'!B4`` -> ("My Sheet", "B4"); None for non-cell locations."""
+    if "!" not in location or location.startswith(("name:", "sheet:")):
+        return None
+    if location.startswith("'"):
+        end = 1
+        while True:
+            end = location.find("'", end)
+            if end < 0:
+                return None
+            if location[end + 1:end + 2] == "'":
+                end += 2
+                continue
+            break
+        sheet = location[1:end].replace("''", "'")
+        rest = location[end + 1:]
+        if not rest.startswith("!"):
+            return None
+        return sheet, rest[1:]
+    sheet, _, ref = location.partition("!")
+    return sheet, ref
+
+
+def _cell_target(change, sheets, renamed):
+    parts = split_location(change.location)
+    if parts is None:
+        return None
+    sheet, ref = parts
+    name = normalize(sheet)
+    ws = sheets.get(renamed.get(name, name)) or sheets.get(name)
+    if ws is None:
+        return None
+    try:
+        min_col, min_row, max_col, max_row = range_boundaries(ref.replace("$", ""))
+    except (TypeError, ValueError):
+        return None
+    if None in (min_col, min_row, max_col, max_row):
+        return None
+    if (max_col - min_col + 1) * (max_row - min_row + 1) > _MAX_RANGE_CELLS:
+        return ws, [f"{get_column_letter(min_col)}{min_row}"]
+    return ws, [f"{get_column_letter(col)}{row}"
+                for row in range(min_row, max_row + 1)
+                for col in range(min_col, max_col + 1)]
+
+
+# --- how a change is shown -------------------------------------------------
+
+def _rgb(colour) -> str | None:
+    if colour is None or getattr(colour, "type", None) != "rgb":
+        return None
+    value = colour.rgb
+    return value[-6:].upper() if isinstance(value, str) else None
+
+
+def _pick_colour(wb, mark: str) -> str | None:
+    if mark == "fill":
+        palette, used = FILL_COLOURS, _used(wb, lambda c: (
+            _rgb(c.fill.fgColor) if c.fill is not None and c.fill.fill_type else None,))
+    elif mark == "font":
+        palette, used = LINE_COLOURS, _used(wb, lambda c: (
+            _rgb(c.font.color) if c.font is not None else None,))
+    elif mark == "border":
+        palette, used = LINE_COLOURS, _used(wb, lambda c: tuple(
+            _rgb(side.color) for side in (c.border.left, c.border.right,
+                                          c.border.top, c.border.bottom)
+            if c.border is not None and side is not None and side.style))
+    else:
+        return None
+    return common.first_unused(palette, used)
+
+
+def _used(wb, colours_of) -> set[str]:
+    used: set[str] = set()
+    for ws in wb.worksheets:
+        for cell in ws._cells.values():
+            if cell.has_style:
+                used.update(c for c in colours_of(cell) if c)
+    return used
+
+
+def _mark(cell, mark: str, colour: str | None) -> None:
+    if mark == "fill":
+        cell.fill = PatternFill("solid", fgColor=colour, bgColor=colour)
+    elif mark == "font":
+        font = copy(cell.font) if cell.font else Font()
+        font.color = colour
+        font.bold = True
+        cell.font = font
+    elif mark == "border":
+        side = Side(style="medium", color=colour)
+        cell.border = Border(left=side, right=side, top=side, bottom=side)
+
+
+def _annotate(cell, changes: list[Change], t: Translator) -> None:
+    lines = [t("review.note.title")]
+    for change in changes:
+        row = common.describe(change, t)
+        if row.before or row.after:
+            lines.append(t("review.note.line", kind=row.kind,
+                           old=row.before, new=row.after))
+        elif row.note:
+            lines.append(f"{row.kind}: {row.note}")
+    text = "\n".join(lines)
+    existing = cell.comment
+    if existing is not None and existing.text:
+        text = existing.text.rstrip() + "\n\n" + text
+    comment = Comment(ILLEGAL_CHARACTERS_RE.sub("", text), "TemplateGate")
+    comment.width = 300
+    comment.height = min(60 + 18 * text.count("\n"), 400)
+    cell.comment = comment
+
+
+# --- the list sheet ----------------------------------------------------------
+
+_HEADER_FILL = PatternFill("solid", fgColor="D9D9D9", bgColor="D9D9D9")
+_THIN = Side(style="thin", color="A6A6A6")
+_GRID = Border(left=_THIN, right=_THIN, top=_THIN, bottom=_THIN)
+
+
+def _unique_title(wb, title: str) -> str:
+    taken = {ws.title for ws in wb.worksheets}
+    candidate, n = title[:31], 2
+    while candidate in taken:
+        suffix = f" ({n})"
+        candidate = title[:31 - len(suffix)] + suffix
+        n += 1
+    return candidate
+
+
+def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t):
+    ws = wb.create_sheet(_unique_title(wb, t("review.sheet_name")), 0)
+    for other in wb.worksheets:
+        other.sheet_view.tabSelected = False
+    ws.sheet_view.tabSelected = True
+    wb.active = 0
+
+    ws["A1"] = t("review.title")
+    ws["A1"].font = Font(bold=True, size=14)
+    ws["A2"] = t("review.baseline", name=baseline.name)
+    ws["A3"] = t("review.candidate", name=candidate.name)
+    ws["A4"] = t("review.count", count=len(changes))
+    ws["A5"] = t(f"review.legend.{mark}")
+    _mark(ws["A5"], mark, colour)
+    ws["A6"] = t("review.notice.excel")
+    ws["A6"].font = Font(italic=True, color="595959")
+    ws["A6"].alignment = Alignment(wrap_text=True, vertical="top")
+    ws.merge_cells("A6:F6")
+    ws.row_dimensions[6].height = 45
+
+    header_row = 8
+    headers = ("review.col.no", "review.col.location", "review.col.kind",
+               "review.col.before", "review.col.after", "review.col.detail")
+    for col, key in enumerate(headers, 1):
+        cell = ws.cell(row=header_row, column=col, value=t(key))
+        cell.font = Font(bold=True)
+        cell.fill = _HEADER_FILL
+        cell.border = _GRID
+
+    if not changes:
+        ws.cell(row=header_row + 1, column=1, value=t("review.no_changes"))
+
+    for number, change in enumerate(changes, 1):
+        row = header_row + number
+        described = common.describe(change, t)
+        values = (number, change.location, described.kind, described.before,
+                  described.after, described.note)
+        for col, value in enumerate(values, 1):
+            cell = ws.cell(row=row, column=col)
+            _put_text(cell, value)
+            cell.border = _GRID
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
+        link = links.get(number - 1)
+        if link is not None:
+            title, coord = link
+            target = ws.cell(row=row, column=2)
+            quoted = "'" + title.replace("'", "''") + "'"
+            target.hyperlink = Hyperlink(ref=target.coordinate,
+                                         location=f"{quoted}!{coord}")
+            target.font = Font(color="0563C1", underline="single")
+
+    for col, width in zip("ABCDEF", (6, 22, 16, 30, 30, 50)):
+        ws.column_dimensions[col].width = width
+    ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
+
+
+def _put_text(cell, value) -> None:
+    """Write a value that Excel shows as written, never runs as a formula.
+
+    The list quotes formulas ("=SUM(B4:B6)"); openpyxl would store any string
+    starting with "=" as a live formula, so those are forced back to text.
+    """
+    if isinstance(value, str):
+        value = ILLEGAL_CHARACTERS_RE.sub("", value)
+    cell.value = value
+    if isinstance(value, str) and value.startswith("="):
+        cell.data_type = "s"

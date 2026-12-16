@@ -487,10 +487,49 @@ JSON レポートは常に個々の変更をすべて保持し、`group` フィ�
 JSON レポートは動きません。`--lang` に何を指定しても、エージェントや CI が
 読む契約として常に英語のままです。
 
+### 変更箇所を文書の上で見る
+
+レポートは「何が」変わったかを示し、確認用の写しは「どこが」変わったかを
+示します。`review` は変更後の文書を同じ形式のまま書き出し、変更箇所に印を
+付けて一覧を添えます。承認する人は Excel や Word でそのまま開けます。
+
+```bash
+templategate review --baseline plan.xlsx --candidate plan.edited.xlsx --lang ja
+# -> plan.edited_修正点.xlsx
+templategate review --baseline contract.docx --candidate contract.edited.docx
+# -> contract.edited_changes.docx
+```
+
+- **Excel:** 変更されたセルに印を付け、変更前と変更後の値をメモに書きます。
+  先頭に `修正点一覧` シート(英語では `TemplateGate changes`)を追加し、
+  すべての変更をセルへのリンク付きで一覧にします。
+- **Word:** 段落を変更前と対応付け、違う語だけに印を付けます。追加された語は
+  変更後の文書の文字そのものに、削除された語は元の位置に取り消し線付きで
+  戻します。書式やページ設定も含めた全変更の一覧を末尾に付けます。
+
+印の付け方は `--mark` で選べます。もともと赤文字の多いテンプレートでは、
+赤文字の印が紛れてしまうためです。
+
+| `--mark` | Excel | Word |
+|---|---|---|
+| `fill`(既定) | セルを塗る | 語に蛍光ペン |
+| `font` | セルの文字色を変える | 語に色と下線 |
+| `border` | セルを枠で囲む | 語を枠で囲む |
+| `tracked` | なし | Word の変更履歴(承諾・元に戻すが可能) |
+| `none` | 印なし、一覧シートのみ | 印なし、一覧のみ |
+
+`fill`・`font`・`border` の色は、短い候補の中から文書でまだ使われていない
+ものを自動で選びます。変更前・変更後のファイルは読むだけで、写しは別の
+新しいファイルです。どちらかの入力や既存のファイルを上書きすることは
+ありません(既存ファイルは `--force` で上書き)。Excel の写しは openpyxl で
+書き直すため、グラフなど openpyxl が書き戻せない部分は抜けることがあります。
+写しは確認用で、納品用ではありません。
+
 その他のコマンド:
 
 ```bash
 templategate diff --baseline a.xlsx --candidate b.xlsx   # ポリシーなしで全変更を一覧
+templategate review --baseline a.xlsx --candidate b.xlsx # 変更箇所に印を付けた b の写しを出力
 templategate snapshot file.docx                           # 構造スナップショットをJSON出力
 ```
 
@@ -579,6 +618,11 @@ result = templategate.check("baseline.xlsx", "candidate.xlsx", "policy.yaml")
 if not result.passed:
     for v in result.violations:
         print(v.change.location, v.change.attribute, v.message)
+
+# 変更箇所に印を付けた写しを出力(上の review を参照)
+copy = templategate.review_copy("baseline.xlsx", "candidate.xlsx",
+                                lang="ja", mark="fill")
+print(copy.path, len(copy.changes))
 ```
 
 ## AIエージェント向け
@@ -588,15 +632,25 @@ if not result.passed:
 **FAILを通すためにポリシーを書き換えることは絶対にしない**」
 という安全な作業手順をエージェントに教えます。
 
-形式はオープンな Agent Skills 規格(`SKILL.md`)で、Claude Code・Codex・
-ChatGPT / ChatGPT Work のほか、対応エージェントが増え続けています
-(Gemini CLI、Cursor、GitHub Copilot など)。導入はディレクトリを
-1つコピーするだけ。以後は Office 文書の編集を頼まれたときに frontmatter の
-`description` を引き金に**スキルが自動で発火**します — プロンプトや
-`AGENTS.md` への記述は不要です。
+形式はオープンな [Agent Skills](https://agentskills.io/specification) 規格
+(`SKILL.md` と、チェックが FAIL したときだけ読む詳細の `references/`)で、
+Claude Code・Codex・ChatGPT / ChatGPT Work のほか、対応エージェントが
+増え続けています(Gemini CLI、Cursor、GitHub Copilot など)。導入後は
+Office 文書の編集を頼まれたときに frontmatter の `description` を引き金に
+**スキルが自動で発火**します — プロンプトや `AGENTS.md` への記述は不要です。
+スキルは `templategate` CLI を実行するので、パッケージも入れておいてください。
 
-- **Claude Code** — プロジェクトの `.claude/skills/`(全プロジェクトで
-  使うなら `~/.claude/skills/`)へ:
+- **Claude Code** — このリポジトリはプラグインのマーケットプレイスも
+  兼ねています。追加してプラグインを入れます:
+
+  ```text
+  /plugin marketplace add kousunh/TemplateGate
+  /plugin install templategate@templategate
+  ```
+
+  更新は `/plugin marketplace update templategate` で届きます。
+  プラグインを使わずに同梱したい場合は、プロジェクトの `.claude/skills/`
+  (全プロジェクトで使うなら `~/.claude/skills/`)へコピーします:
 
   ```bash
   cp -r skills/office-document-regression .claude/skills/
@@ -604,7 +658,7 @@ ChatGPT / ChatGPT Work のほか、対応エージェントが増え続けてい
 
 - **Codex** — リポジトリの `.agents/skills/`(作業ディレクトリから
   リポジトリルートまで自動走査されます。全プロジェクトで使うなら
-  `~/.codex/skills/`)へ:
+  `~/.agents/skills/`)へ:
 
   ```bash
   cp -r skills/office-document-regression .agents/skills/
@@ -613,9 +667,17 @@ ChatGPT / ChatGPT Work のほか、対応エージェントが増え続けてい
 - **ChatGPT / ChatGPT Work** — Skills 機能からスキルフォルダを追加します。
   ワークスペース管理者はチーム全体に共有できます。
 
-- **その他のエージェント** — 多くは `.agents/skills/` か、それに相当する
-  自前のディレクトリを読みます。各ツールのスキルのドキュメントを確認して
-  ください。
+- **その他のスキル対応エージェント** — [`skills`](https://github.com/vercel-labs/skills)
+  CLI がこのリポジトリのマーケットプレイスファイルを読み、各エージェントの
+  スキル用ディレクトリへコピーします(全プロジェクト用は `-g`、
+  エージェントの指定は `-a <agent>`):
+
+  ```bash
+  npx skills add kousunh/TemplateGate
+  ```
+
+  または、各ツールのスキルのドキュメントが示す場所へディレクトリを
+  コピーしてください。
 
 いちばん強い配り方は、**文書リポジトリ自体に**ベースライン・ポリシーと
 並べてスキルをコミットしておくことです:
