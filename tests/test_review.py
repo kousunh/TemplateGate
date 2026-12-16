@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
 from docx import Document
+from docx.enum.section import WD_SECTION
 from docx.oxml.ns import qn
 from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
@@ -112,6 +116,109 @@ def test_excel_review_list_sheet_comes_first_with_links(excel_pair):
     formula_cell = next(c for row in ws.iter_rows(min_row=9) for c in row
                         if c.value == "=SUM(B2:B3)")
     assert formula_cell.data_type == "s"
+
+
+def _when(text: str) -> float:
+    return datetime.strptime(text, "%Y-%m-%d %H:%M").timestamp()
+
+
+def test_word_review_states_when_each_file_was_modified(word_pair):
+    base, cand = word_pair
+    os.utime(base, (_when("2024-03-05 09:07"),) * 2)
+    os.utime(cand, (_when("2024-03-06 18:30"),) * 2)
+    result = review_copy(base, cand, lang="ja")
+    rows = [[c.text for c in row.cells] for row in Document(result.path).tables[0].rows]
+    assert rows[0] == ["変更前", base.name, "更新日時: 2024-03-05 09:07"]
+    assert rows[1] == ["変更後", cand.name, "更新日時: 2024-03-06 18:30"]
+    assert rows[2][2].startswith("比較した日時: ")
+
+
+def test_excel_list_sheet_shows_the_end_of_a_long_file_name(tmp_path):
+    base = _workbook(tmp_path / "a.xlsx", {"A1": 1})
+    cand = _workbook(tmp_path / ("見積" * 35 + "B.xlsx"), {"A1": 2})
+    ws = load_workbook(review_copy(base, cand, tmp_path / "out.xlsx").path).worksheets[0]
+    assert ws["C3"].alignment.wrap_text
+    assert ws.row_dimensions[3].height >= 2 * ws.row_dimensions[2].height
+
+
+def test_word_list_page_without_section_properties_or_visible_style(tmp_path):
+    """sectPr may be missing, and it must stay last in the body."""
+    for name, text in (("a.docx", "old"), ("b.docx", "new")):
+        doc = Document()
+        doc.styles["Normal"].font.hidden = True
+        doc.add_paragraph(text)
+        doc.element.body.remove(doc.element.body.sectPr)
+        doc.save(tmp_path / name)
+    doc = Document(review_copy(tmp_path / "a.docx", tmp_path / "b.docx", mark="none").path)
+    assert [n.tag for n in doc.element.body].index(qn("w:sectPr")) == len(doc.element.body) - 1
+    assert doc.paragraphs[-1].text == "new"
+    assert doc.paragraphs[0].runs[0].font.hidden is False
+
+
+def test_word_list_page_leaves_the_documents_own_pages_alone(tmp_path):
+    """The list is a section in front: no header, and page 1 stays page 1."""
+    for name, text in (("a.docx", "old"), ("b.docx", "new")):
+        doc = Document()
+        doc.sections[0].header.paragraphs[0].text = "Company header"
+        doc.add_paragraph(text)
+        doc.add_section(WD_SECTION.CONTINUOUS)
+        doc.sections[0].start_type = WD_SECTION.CONTINUOUS
+        doc.add_paragraph("second section")
+        doc.save(tmp_path / name)
+    result = review_copy(tmp_path / "a.docx", tmp_path / "b.docx")
+    doc = Document(result.path)
+    front, first, second = doc.sections
+    assert doc.paragraphs[0].text == "TemplateGate review copy"
+    assert front.header.is_linked_to_previous  # nothing before it: no header
+    assert first.header.paragraphs[0].text == "Company header"
+    assert first.start_type == WD_SECTION.NEW_PAGE
+    assert first._sectPr.find(qn("w:pgNumType")).get(qn("w:start")) == "1"
+    assert second.start_type == WD_SECTION.CONTINUOUS
+    assert front.page_width == first.page_width
+
+
+@pytest.mark.parametrize("lang, font", [("en", "Calibri"), ("ja", "Yu Gothic")])
+@pytest.mark.parametrize("mark", ["fill", "font", "border", "none"])
+def test_excel_list_sheet_layout_is_fixed(tmp_path, lang, font, mark):
+    """Same block, same rows, same font, whatever the workbook looks like."""
+    for count in (0, 1, 12):
+        # A name starting with "=" must not turn into a formula either.
+        base = _workbook(tmp_path / f"=a{count}.xlsx", {f"A{n}": n for n in range(1, 14)})
+        wb = load_workbook(base)
+        wb._fonts[0].name = "Courier New"
+        wb.save(base)
+        wb = load_workbook(base)
+        for n in range(1, count + 1):
+            wb["Plan"][f"A{n}"] = n + 100
+        cand = tmp_path / f"b{count}.xlsx"
+        wb.save(cand)
+        os.utime(base, (_when("2024-03-05 09:07"),) * 2)
+        os.utime(cand, (_when("2024-03-06 18:30"),) * 2)
+        result = review_copy(base, cand, lang=lang, mark=mark)
+        ws = load_workbook(result.path).worksheets[0]
+
+        sample = mark != "none"
+        assert {str(r) for r in ws.merged_cells.ranges} == {
+            "A1:F1", "A2:B2", "A3:B3", "A4:B4", "A5:B5", "A6:F6",
+            "C2:E2", "C3:E3", "C4:E4", "D5:F5" if sample else "C5:F5"}
+        assert (ws["C2"].value, ws["C2"].data_type) == (base.name, "s")
+        assert ws["C3"].value == cand.name
+        assert ws["C4"].value == (f"{count} 件" if lang == "ja" else f"{count}")
+        assert ws["F2"].value.endswith(": 2024-03-05 09:07")
+        assert ws["F3"].value.endswith(": 2024-03-06 18:30")
+        assert re.search(r": \d{4}-\d\d-\d\d \d\d:\d\d$", ws["F4"].value)
+        assert ws["A8"].value == "No." and ws.freeze_panes == "A9"
+        assert not ws.sheet_view.showGridLines
+        assert {c.font.name for row in ws.iter_rows() for c in row
+                if c.value is not None} == {font}
+        # Only the sample cell carries the mark, not the words beside it.
+        if mark == "fill":
+            assert ws["C5"].fill.fgColor.rgb.endswith(result.colour)
+            assert ws["D5"].fill.patternType is None
+        elif mark == "font":
+            assert ws["C5"].font.color.rgb.endswith(result.colour)
+        elif mark == "border":
+            assert ws["C5"].border.top.color.rgb.endswith(result.colour)
 
 
 def test_excel_fill_skips_a_colour_the_workbook_already_uses(tmp_path):
@@ -283,8 +390,8 @@ def test_word_review_reads_the_same_text_as_the_candidate(word_pair):
     result = review_copy(base, cand, mark="none")
     want = [paragraph_text(p) for p in body_paragraphs(Document(str(cand)).element.body)]
     got = [paragraph_text(p) for p in body_paragraphs(Document(str(result.path)).element.body)]
-    # The banner comes first and the change list last; in between, untouched.
-    assert got[1:1 + len(want)] == want
+    # The change list comes first; everything after it is untouched.
+    assert got[-len(want):] == want
     assert _struck(result.path) == "" and _highlighted(result.path) == ""
 
 
@@ -317,8 +424,8 @@ def test_word_review_lists_every_change_in_the_readers_language(word_pair):
     base, cand = word_pair
     result = review_copy(base, cand, lang="ja")
     text = "\n".join(p.text for p in Document(str(result.path)).paragraphs)
-    assert "修正点の確認用ファイル" in text and "変更前: notes.docx" in text
-    table = Document(str(result.path)).tables[-1]
+    assert "修正点の確認用ファイル" in text
+    table = Document(str(result.path)).tables[1]
     assert [c.text for c in table.rows[0].cells][:3] == ["No.", "場所", "変わったもの"]
     assert len(table.rows) > 1
 
@@ -390,7 +497,7 @@ def test_review_deleted_cell_paragraph(tmp_path):
     right.paragraphs[0].insert_paragraph_before("deleted")
     doc.save(base)
     result = review_copy(base, cand)
-    cells = Document(result.path).tables[0].rows[0].cells
+    cells = Document(result.path).tables[-1].rows[0].cells
     assert [cell.text for cell in cells] == ["A", "deleted\nB"]
 
 

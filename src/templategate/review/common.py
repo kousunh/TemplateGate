@@ -5,12 +5,17 @@ from __future__ import annotations
 import os
 import tempfile
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterable
 
 from ..core.messages import Translator, say
 from ..core.model import Change
 from ..reporters.text_reporter import human
+
+# Named outright: an unnamed font falls back to whatever the reviewed document
+# uses, and the list would look different from one document to the next.
+LIST_FONTS = {"en": "Calibri", "ja": "Yu Gothic"}
 
 # How long a before/after value may run in a note or list row.  Long enough
 # for a sentence, short enough that one rewritten paragraph does not turn the
@@ -54,6 +59,12 @@ def first_unused(palette: Iterable[str], used: set[str]) -> str:
         if colour.upper() not in used:
             return colour
     return palette[0]
+
+
+def timestamp(path: Path | None = None) -> str:
+    """When ``path`` was last modified, or the time now, in local time."""
+    moment = datetime.fromtimestamp(path.stat().st_mtime) if path else datetime.now()
+    return moment.strftime("%Y-%m-%d %H:%M")
 
 
 def save_atomically(path: Path, save: Callable[[str], None], *,

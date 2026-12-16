@@ -512,7 +512,7 @@ templategate review --baseline contract.docx --candidate contract.edited.docx --
 - **Word:** paragraphs are aligned against the baseline and only the words that
   differ are marked — added words on the candidate's own runs, removed words
   put back where they were, struck through. A list of every change, formatting
-  and page setup included, goes at the end.
+  and page setup included, comes first, on a page of its own.
 
 `--mark` picks how changes are marked, because a template that is already full
 of red text would hide red marks:

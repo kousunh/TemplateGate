@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import defaultdict
 from copy import copy
 from pathlib import Path
+from unicodedata import east_asian_width
 
 from openpyxl import load_workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, MergedCell
@@ -246,30 +247,22 @@ def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t):
     ws.sheet_view.tabSelected = True
     wb.active = 0
 
-    ws["A1"] = t("review.title")
-    ws["A1"].font = Font(bold=True, size=14)
-    ws["A2"] = t("review.baseline", name=baseline.name)
-    ws["A3"] = t("review.candidate", name=candidate.name)
-    ws["A4"] = t("review.count", count=len(changes))
-    ws["A5"] = t(f"review.legend.{mark}")
-    _mark(ws["A5"], mark, colour)
-    ws["A6"] = t("review.notice.excel")
-    ws["A6"].font = Font(italic=True, color="595959")
-    ws["A6"].alignment = Alignment(wrap_text=True, vertical="top")
-    ws.merge_cells("A6:F6")
-    ws.row_dimensions[6].height = 45
+    ws.sheet_view.showGridLines = False
+    _add_summary(ws, baseline, candidate, len(changes), mark, colour, t)
 
+    font = common.LIST_FONTS[t.lang]
     header_row = 8
     headers = ("review.col.no", "review.col.location", "review.col.kind",
                "review.col.before", "review.col.after", "review.col.detail")
     for col, key in enumerate(headers, 1):
         cell = ws.cell(row=header_row, column=col, value=t(key))
-        cell.font = Font(bold=True)
+        cell.font = Font(name=font, size=11, bold=True)
         cell.fill = _HEADER_FILL
         cell.border = _GRID
 
     if not changes:
-        ws.cell(row=header_row + 1, column=1, value=t("review.no_changes"))
+        cell = ws.cell(row=header_row + 1, column=1, value=t("review.no_changes"))
+        cell.font = Font(name=font, size=11)
 
     for number, change in enumerate(changes, 1):
         row = header_row + number
@@ -279,6 +272,7 @@ def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t):
         for col, value in enumerate(values, 1):
             cell = ws.cell(row=row, column=col)
             _put_text(cell, value)
+            cell.font = Font(name=font, size=11)
             cell.border = _GRID
             cell.alignment = Alignment(wrap_text=True, vertical="top")
         link = links.get(number - 1)
@@ -288,11 +282,69 @@ def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t):
             quoted = "'" + title.replace("'", "''") + "'"
             target.hyperlink = Hyperlink(ref=target.coordinate,
                                          location=f"{quoted}!{coord}")
-            target.font = Font(color="0563C1", underline="single")
+            target.font = Font(name=font, size=11, color="0563C1",
+                               underline="single")
 
     for col, width in zip("ABCDEF", (6, 22, 16, 30, 30, 50)):
         ws.column_dimensions[col].width = width
     ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
+
+
+def _add_summary(ws, baseline, candidate, count, mark, colour, t) -> None:
+    """The block above the list: title, a small label/value table, a notice.
+
+    Its layout is fixed, whatever the workbook or the number of changes:
+    rows 1-6, columns A-F, with the list header always on row 8.
+    """
+    font = common.LIST_FONTS[t.lang]
+    ws["A1"] = t("review.title")
+    ws.merge_cells("A1:F1")
+    ws["A1"].font = Font(name=font, size=16, bold=True)
+    ws["A1"].alignment = Alignment(vertical="center")
+    ws.row_dimensions[1].height = 36
+
+    rows = (("review.label.baseline", baseline.name,
+             t("review.modified", time=common.timestamp(baseline))),
+            ("review.label.candidate", candidate.name,
+             t("review.modified", time=common.timestamp(candidate))),
+            ("review.label.count", t("review.count_value", count=count),
+             t("review.compared", time=common.timestamp())),
+            ("review.label.mark", t(f"review.legend.{mark}"), None))
+    for row, (label, value, time) in enumerate(rows, 2):
+        for col in range(1, 7):
+            cell = ws.cell(row=row, column=col)
+            cell.border = _GRID
+            cell.font = Font(name=font, size=11, bold=col <= 2)
+            cell.alignment = Alignment(vertical="center", indent=1)
+            if col <= 2:
+                cell.fill = _HEADER_FILL
+        ws.cell(row=row, column=1, value=t(label))
+        ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=2)
+        # The mark is shown on one whole cell of its own, next to the words
+        # explaining it, so the sample looks like a marked cell in the sheet.
+        sampled = label == "review.label.mark" and mark != "none"
+        first = 4 if sampled else 3
+        last = 5 if time else 6
+        if time:
+            ws.cell(row=row, column=6, value=time)
+        shown = ws.cell(row=row, column=first)
+        _put_text(shown, value)
+        shown.alignment = Alignment(vertical="center", indent=1, wrap_text=True)
+        ws.merge_cells(start_row=row, end_row=row, start_column=first, end_column=last)
+        if sampled:
+            sample = ws.cell(row=row, column=3, value=t("review.legend.sample"))
+            sample.alignment = Alignment(horizontal="center", vertical="center")
+            _mark(sample, mark, colour)
+        # Excel does not fit the height of merged cells by itself, so a file
+        # name too long for columns C-E gets the lines it needs.
+        wide = sum(2 if east_asian_width(ch) in "WFA" else 1 for ch in value)
+        ws.row_dimensions[row].height = 21 * (1 + wide // 66)
+
+    ws["A6"] = t("review.notice.excel")
+    ws.merge_cells("A6:F6")
+    ws["A6"].font = Font(name=font, size=10, color="595959")
+    ws["A6"].alignment = Alignment(wrap_text=True, vertical="center")
+    ws.row_dimensions[6].height = 36
 
 
 def _put_text(cell, value) -> None:

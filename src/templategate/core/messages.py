@@ -235,22 +235,26 @@ CATALOG: dict[str, dict[str, str]] = {
         "review.file_suffix": "changes",
         "review.sheet_name": "TemplateGate changes",
         "review.title": "TemplateGate review copy",
-        "review.baseline": "Original: {name}",
-        "review.candidate": "Edited: {name}",
-        "review.count": "Changes: {count}",
+        "review.label.baseline": "Original",
+        "review.label.candidate": "Edited",
+        "review.label.count": "Changes",
+        "review.label.mark": "Mark",
+        "review.label.mark_word": "Marks",
+        "review.count_value": "{count}",
+        "review.modified": "Last modified: {time}",
+        "review.compared": "Compared: {time}",
+        "review.legend.sample": "Sample",
         "review.no_changes": "No changes were found.",
         "review.notice.excel": ("This copy is for review only. The edited file "
                                 "itself was not changed. Charts and other parts "
                                 "the spreadsheet library cannot rewrite may be "
                                 "missing from this copy."),
         "review.notice.word": ("This copy is for review only. The edited file "
-                               "itself was not changed. Every change is listed "
-                               "at the end."),
-        "review.banner.word": ("TemplateGate review copy. Changes marked: "
-                               "{count}. The full list is at the end."),
-        "review.legend.fill": "Changed cells are shaded like this line.",
-        "review.legend.font": "Changed cells use the text colour of this line.",
-        "review.legend.border": "Changed cells have a border like this line.",
+                               "itself was not changed. The document starts on "
+                               "the page after this list."),
+        "review.legend.fill": "Changed cells are shaded in this colour.",
+        "review.legend.font": "Changed cells use this text colour.",
+        "review.legend.border": "Changed cells have this border.",
         "review.legend.none": "Cells are not marked; use the links below.",
         "review.legend.word.fill": ("Added text is highlighted; removed text is "
                                     "highlighted and struck through."),
@@ -496,22 +500,26 @@ CATALOG: dict[str, dict[str, str]] = {
         "review.file_suffix": "修正点",
         "review.sheet_name": "修正点一覧",
         "review.title": "TemplateGate 修正点の確認用ファイル",
-        "review.baseline": "変更前: {name}",
-        "review.candidate": "変更後: {name}",
-        "review.count": "変更: {count} 件",
+        "review.label.baseline": "変更前",
+        "review.label.candidate": "変更後",
+        "review.label.count": "変更の数",
+        "review.label.mark": "印の見本",
+        "review.label.mark_word": "印の付け方",
+        "review.count_value": "{count} 件",
+        "review.modified": "更新日時: {time}",
+        "review.compared": "比較した日時: {time}",
+        "review.legend.sample": "見本",
         "review.no_changes": "変更はありません。",
         "review.notice.excel": ("このファイルは確認用の写しです。変更後のファイル"
                                 "そのものは書き換えていません。グラフなど、表計算"
                                 "ライブラリが書き戻せない部分はこの写しから抜けて"
                                 "いることがあります。"),
         "review.notice.word": ("このファイルは確認用の写しです。変更後のファイル"
-                               "そのものは書き換えていません。変更の一覧は末尾に"
-                               "あります。"),
-        "review.banner.word": ("TemplateGate 確認用の写し: 変更 {count} 件に印を"
-                               "付けています。一覧は末尾にあります。"),
-        "review.legend.fill": "変更されたセルは、この行と同じ色で塗っています。",
-        "review.legend.font": "変更されたセルは、この行と同じ文字色にしています。",
-        "review.legend.border": "変更されたセルは、この行と同じ枠線で囲んでいます。",
+                               "そのものは書き換えていません。本文は、この一覧の"
+                               "次のページから始まります。"),
+        "review.legend.fill": "変更されたセルは、この色で塗っています。",
+        "review.legend.font": "変更されたセルは、この文字色にしています。",
+        "review.legend.border": "変更されたセルは、この枠線で囲んでいます。",
         "review.legend.none": "セルには印を付けていません。下のリンクから移動できます。",
         "review.legend.word.fill": ("追加された文字は蛍光ペン、削除された文字は"
                                     "蛍光ペンと取り消し線で示しています。"),

@@ -5,7 +5,8 @@ of the package it does not understand), so it reads like the edited document.
 Paragraphs are aligned against the baseline, and inside each pair the words
 that differ are marked: added words on the candidate's own runs, removed
 words put back where they were, struck through.  A list of every change the
-gate found — formatting, headers, page setup included — goes at the end.
+gate found — formatting, headers, page setup included — comes first, on a
+page of its own.
 
 Only the runs that carry a change are touched.  A run that is partly changed
 is split at the change, each piece keeping the run's own formatting, so the
@@ -23,7 +24,7 @@ from docx import Document
 from docx.enum.text import WD_COLOR_INDEX
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Pt, RGBColor
+from docx.shared import Pt, RGBColor, Twips
 from docx.text.run import Run
 
 from ..core.messages import Translator
@@ -468,7 +469,6 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
     marker = Marker(mark, colour, doc.element)
     if mark != "none":
         mark_document(base_doc.element.body, body, marker)
-    _add_banner(doc, len(changes), mark, t)
     _add_list(doc, baseline, candidate, changes, mark, t)
     common.save_atomically(output, doc.save, overwrite=overwrite)
     if mark == "fill":
@@ -476,54 +476,139 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
     return colour
 
 
-def _plain_run(paragraph, text: str, *, bold=False, size=None, grey=False):
+def _plain_run(paragraph, text: str, font: str, *, bold=False, size=9, grey=False):
+    """Text of the list page, with nothing left to the document's own styles."""
     run = paragraph.add_run(_INVALID_XML.sub("", text))
-    run.bold = bold or None
-    if size:
-        run.font.size = Pt(size)
-    if grey:
-        run.font.color.rgb = RGBColor.from_string("595959")
+    run.bold = bold
+    # A template's Normal style may hide, slant or underline its text.
+    run.italic = run.underline = False
+    run.font.hidden = False
+    run.font.size = Pt(size)
+    run.font.name = font
+    run._r.rPr.rFonts.set(qn("w:eastAsia"), font)
+    run.font.color.rgb = RGBColor.from_string("595959" if grey else "000000")
+    spacing = paragraph.paragraph_format
+    spacing.space_before = spacing.space_after = Pt(2)
+    spacing.line_spacing = 1.0
     return run
 
 
-def _add_banner(doc, count: int, mark: str, t: Translator) -> None:
-    body = doc.element.body
-    paragraph = OxmlElement("w:p")
-    first = next((child for child in body if _local(child) != "sectPr"), None)
-    if first is not None:
-        first.addprevious(paragraph)
-    else:
-        body.append(paragraph)
-    from docx.text.paragraph import Paragraph
-
-    banner = Paragraph(paragraph, doc._body)
-    _plain_run(banner, t("review.banner.word", count=count), bold=True, size=9, grey=True)
-
-
 def _add_list(doc, baseline: Path, candidate: Path, changes, mark, t) -> None:
-    doc.add_page_break()
-    _plain_run(doc.add_paragraph(), t("review.title"), bold=True, size=14)
-    for line in (t("review.baseline", name=baseline.name),
-                 t("review.candidate", name=candidate.name),
-                 t("review.count", count=len(changes)),
-                 t(f"review.legend.word.{mark}"),
-                 t("review.notice.word")):
-        _plain_run(doc.add_paragraph(), line, size=9)
-    if not changes:
-        _plain_run(doc.add_paragraph(), t("review.no_changes"))
-        return
-    headers = ("review.col.no", "review.col.location", "review.col.kind",
-               "review.col.before", "review.col.after", "review.col.detail")
-    table = doc.add_table(rows=1, cols=len(headers))
+    """Put the list on pages of its own, in front of the document."""
+    body = doc.element.body
+    font = common.LIST_FONTS[t.lang]
+    section = _first_section(body)
+    original = list(body)  # after the line above, which may add a sectPr
+    width = _text_width(section)
+
+    _plain_run(doc.add_paragraph(), t("review.title"), font, bold=True, size=16)
+
+    summary = _table(doc, width, (20, 48, 32))
+    for label, value, time in (
+            ("review.label.baseline", baseline.name,
+             t("review.modified", time=common.timestamp(baseline))),
+            ("review.label.candidate", candidate.name,
+             t("review.modified", time=common.timestamp(candidate))),
+            ("review.label.count", t("review.count_value", count=len(changes)),
+             t("review.compared", time=common.timestamp())),
+            ("review.label.mark_word", t(f"review.legend.word.{mark}"), None)):
+        cells = summary.add_row().cells
+        _shade(cells[0])
+        _plain_run(cells[0].paragraphs[0], t(label), font, bold=True)
+        if time:
+            _plain_run(cells[2].paragraphs[0], time, font)
+        else:
+            cells[1].merge(cells[2])
+        _plain_run(cells[1].paragraphs[0], value, font)
+    _plain_run(doc.add_paragraph(), t("review.notice.word"), font, grey=True)
+
+    if changes:
+        listing = _table(doc, width, (6, 14, 17, 24, 24, 15))
+        header = listing.add_row()
+        header._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
+        for cell, key in zip(header.cells, (
+                "review.col.no", "review.col.location", "review.col.kind",
+                "review.col.before", "review.col.after", "review.col.detail")):
+            _shade(cell)
+            _plain_run(cell.paragraphs[0], t(key), font, bold=True)
+        for number, change in enumerate(changes, 1):
+            row = common.describe(change, t)
+            for cell, value in zip(listing.add_row().cells, (
+                    str(number), change.location, row.kind,
+                    row.before, row.after, row.note)):
+                _plain_run(cell.paragraphs[0], value, font)
+    else:
+        _plain_run(doc.add_paragraph(), t("review.no_changes"), font)
+
+    _end_section(doc.add_paragraph(), section)
+    known = {id(node) for node in original}
+    for position, node in enumerate([n for n in body if id(n) not in known]):
+        body.insert(position, node)
+
+
+def _first_section(body):
+    """The sectPr that governs the first page of the document."""
+    for node in body.iter(qn("w:sectPr")):
+        if _local(node.getparent()) in ("pPr", "body"):
+            return node
+    node = OxmlElement("w:sectPr")
+    body.append(node)
+    return node
+
+
+def _text_width(section) -> int:
+    """Width between the margins, in twips."""
+    size, margin = section.find(qn("w:pgSz")), section.find(qn("w:pgMar"))
+    try:
+        return max(int(size.get(qn("w:w"))) - int(margin.get(qn("w:left")))
+                   - int(margin.get(qn("w:right"))), 2880)
+    except (AttributeError, TypeError, ValueError):
+        return 9000
+
+
+def _end_section(paragraph, section) -> None:
+    """Close the list's section, leaving the document's own pages as they were.
+
+    The list gets the paper of the first page but none of its headers or
+    footers, and the document still starts on a new page numbered 1.
+    """
+    paragraph.paragraph_format.space_before = paragraph.paragraph_format.space_after = Pt(0)
+    own = OxmlElement("w:sectPr")
+    for name in ("w:pgSz", "w:pgMar"):
+        node = section.find(qn(name))
+        if node is not None:
+            own.append(copy.deepcopy(node))
+    _insert_before(paragraph._p.get_or_add_pPr(), own, ("pPrChange",))
+
+    kind = section.find(qn("w:type"))
+    if kind is not None:
+        section.remove(kind)  # "continuous" would run on from the list.
+    numbering = section.find(qn("w:pgNumType"))
+    if numbering is None:
+        numbering = OxmlElement("w:pgNumType")
+        _insert_before(section, numbering, (
+            "cols", "formProt", "vAlign", "noEndnote", "titlePg", "textDirection",
+            "bidi", "rtlGutter", "docGrid", "printerSettings", "sectPrChange"))
+    if numbering.get(qn("w:start")) is None:
+        numbering.set(qn("w:start"), "1")
+
+
+def _table(doc, width: int, shares: tuple[int, ...]):
+    """An empty table with fixed columns, ``shares`` being percentages."""
+    table = doc._body.add_table(0, len(shares), Twips(width))
+    table.autofit = False
+    for column, share in zip(table.columns, shares):
+        column.width = Twips(width * share // 100)
     _grid(table)
-    for cell, key in zip(table.rows[0].cells, headers):
-        _plain_run(cell.paragraphs[0], t(key), bold=True, size=9)
-    for number, change in enumerate(changes, 1):
-        row = common.describe(change, t)
-        cells = table.add_row().cells
-        for cell, value in zip(cells, (str(number), change.location, row.kind,
-                                       row.before, row.after, row.note)):
-            _plain_run(cell.paragraphs[0], value, size=9)
+    return table
+
+
+def _shade(cell) -> None:
+    shade = OxmlElement("w:shd")
+    for name, value in (("val", "clear"), ("color", "auto"), ("fill", "D9D9D9")):
+        shade.set(qn(f"w:{name}"), value)
+    _insert_before(cell._tc.get_or_add_tcPr(), shade, (
+        "noWrap", "tcMar", "textDirection", "tcFitText", "vAlign", "hideMark"))
 
 
 def _grid(table) -> None:

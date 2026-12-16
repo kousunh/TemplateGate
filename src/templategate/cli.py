@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         description="Write a review copy: the edited document again, in its own "
                     "format, with every change marked where it is and listed "
-                    "on a sheet (Excel) or at the end (Word). Neither input is "
+                    "on a sheet (Excel) or a page (Word) in front. Neither input is "
                     "modified.",
         epilog=("Marks (--mark):\n"
                 "  fill     shade changed cells / highlight changed words (default)\n"
