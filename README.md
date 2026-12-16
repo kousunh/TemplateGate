@@ -371,6 +371,10 @@ Some things to know:
   with a message saying so.
 - Editing a note also reports the drawing layer of its sheet, because Excel
   stores the note's text box there.
+- Formulas that contain array constants, and data tables, are compared by
+  fingerprint: a change is reported, but not as readable formula text.
+- Saving a workbook that contains a chart again in Excel can change the chart
+  and drawing fingerprints even when nothing was edited.
 - An `.xls` compared with its `.xlsx` copy reports `workbook#format`
   (`xls -> xlsx`). The two readers agree on values and formulas, but
   formatting can differ in spelling between them (a palette colour versus a
