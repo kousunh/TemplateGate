@@ -447,10 +447,49 @@ JSON レポートは常に個々の変更をすべて保持し、`group` フィ�
 JSON レポートは動きません。`--lang` に何を指定しても、エージェントや CI が
 読む契約として常に英語のままです。
 
+### 変更箇所を文書の上で見る
+
+レポートは「何が」変わったかを示し、確認用の写しは「どこが」変わったかを
+示します。`review` は変更後の文書を同じ形式のまま書き出し、変更箇所に印を
+付けて一覧を添えます。承認する人は Excel や Word でそのまま開けます。
+
+```bash
+templategate review --baseline plan.xlsx --candidate plan.edited.xlsx --lang ja
+# -> plan.edited_修正点.xlsx
+templategate review --baseline contract.docx --candidate contract.edited.docx
+# -> contract.edited_changes.docx
+```
+
+- **Excel:** 変更されたセルに印を付け、変更前と変更後の値をメモに書きます。
+  先頭に `修正点一覧` シート(英語では `TemplateGate changes`)を追加し、
+  すべての変更をセルへのリンク付きで一覧にします。
+- **Word:** 段落を変更前と対応付け、違う語だけに印を付けます。追加された語は
+  変更後の文書の文字そのものに、削除された語は元の位置に取り消し線付きで
+  戻します。書式やページ設定も含めた全変更の一覧を末尾に付けます。
+
+印の付け方は `--mark` で選べます。もともと赤文字の多いテンプレートでは、
+赤文字の印が紛れてしまうためです。
+
+| `--mark` | Excel | Word |
+|---|---|---|
+| `fill`(既定) | セルを塗る | 語に蛍光ペン |
+| `font` | セルの文字色を変える | 語に色と下線 |
+| `border` | セルを枠で囲む | 語を枠で囲む |
+| `tracked` | なし | Word の変更履歴(承諾・元に戻すが可能) |
+| `none` | 印なし、一覧シートのみ | 印なし、一覧のみ |
+
+`fill`・`font`・`border` の色は、短い候補の中から文書でまだ使われていない
+ものを自動で選びます。変更前・変更後のファイルは読むだけで、写しは別の
+新しいファイルです。どちらかの入力や既存のファイルを上書きすることは
+ありません(既存ファイルは `--force` で上書き)。Excel の写しは openpyxl で
+書き直すため、グラフなど openpyxl が書き戻せない部分は抜けることがあります。
+写しは確認用で、納品用ではありません。
+
 その他のコマンド:
 
 ```bash
 templategate diff --baseline a.xlsx --candidate b.xlsx   # ポリシーなしで全変更を一覧
+templategate review --baseline a.xlsx --candidate b.xlsx # 変更箇所に印を付けた b の写しを出力
 templategate snapshot file.docx                           # 構造スナップショットをJSON出力
 ```
 
@@ -539,6 +578,11 @@ result = templategate.check("baseline.xlsx", "candidate.xlsx", "policy.yaml")
 if not result.passed:
     for v in result.violations:
         print(v.change.location, v.change.attribute, v.message)
+
+# 変更箇所に印を付けた写しを出力(上の review を参照)
+copy = templategate.review_copy("baseline.xlsx", "candidate.xlsx",
+                                lang="ja", mark="fill")
+print(copy.path, len(copy.changes))
 ```
 
 ## AIエージェント向け
