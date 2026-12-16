@@ -12,8 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The repository is a Claude Code plugin marketplace
   (`.claude-plugin/marketplace.json`): `/plugin marketplace add
   kousunh/TemplateGate` then `/plugin install templategate@templategate`
-  installs the skill. The same file lets the `skills` CLI
-  (`npx skills add kousunh/TemplateGate`) install it into other agents.
+  installs the skills. The same file lets the `skills` CLI
+  (`npx skills add kousunh/TemplateGate`) install them into other agents.
+- A second agent skill, `show-office-changes`, writes a review copy when the
+  user asks what changed in a document ("修正点を出して"). It is part of the
+  plugin (`/templategate:show-office-changes`) and never runs on its own
+  after an edit.
 - Tests that pin the skill's frontmatter to the specification and check that
   the marketplace lists every shipped skill.
 - `templategate review` and `templategate.review_copy()`: write a review copy

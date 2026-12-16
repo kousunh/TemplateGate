@@ -638,18 +638,23 @@ print(copy.path, len(copy.changes))
 
 ## For AI agents
 
-The `skills/office-document-regression/` directory contains an agent skill
-that teaches an agent the safe workflow: edit a copy, run
-`templategate check`, interpret the JSON report, and **never** edit the
-policy to make a failing check pass.
+The `skills/` directory contains two agent skills:
 
-It uses the open [Agent Skills](https://agentskills.io/specification) format
+- `office-document-regression` teaches an agent the safe workflow: edit a
+  copy, run `templategate check`, interpret the JSON report, and **never**
+  edit the policy to make a failing check pass. It triggers by itself on any
+  request to edit an Office document.
+- `show-office-changes` writes a [review copy](#seeing-the-changes-in-the-document-itself)
+  with every change marked and listed. It runs only when you ask — "show me
+  what changed", or `/templategate:show-office-changes` in Claude Code — and
+  never after every edit.
+
+They use the open [Agent Skills](https://agentskills.io/specification) format
 (`SKILL.md`, with detail in `references/` that the agent reads only when a
 check fails), supported natively by Claude Code, Codex, ChatGPT / ChatGPT
 Work and a growing list of other agents (Gemini CLI, Cursor, GitHub
-Copilot, ...). Once installed it triggers by itself whenever the agent is
-asked to edit an Office document — the frontmatter `description` is the
-trigger, no prompt or `AGENTS.md` wiring needed. The skill runs the
+Copilot, ...). The frontmatter `description` is the trigger, so no prompt or
+`AGENTS.md` wiring is needed. The skills run the
 `templategate` CLI, so install the package too.
 
 - **Claude Code** — this repository is also a plugin marketplace. Add it and
@@ -660,12 +665,19 @@ trigger, no prompt or `AGENTS.md` wiring needed. The skill runs the
   /plugin install templategate@templategate
   ```
 
-  Updates arrive with `/plugin marketplace update templategate`. To vendor
-  the skill instead, copy the directory into `.claude/skills/` in the
+  To update, run both commands and restart Claude Code:
+
+  ```bash
+  claude plugin marketplace update templategate
+  claude plugin update templategate@templategate
+  ```
+
+  To vendor
+  the skills instead, copy the directories into `.claude/skills/` in the
   project, or `~/.claude/skills/` for every project:
 
   ```bash
-  cp -r skills/office-document-regression .claude/skills/
+  cp -r skills/* .claude/skills/
   ```
 
 - **Codex** — `.agents/skills/` in the repository (auto-discovered from the
@@ -673,14 +685,14 @@ trigger, no prompt or `AGENTS.md` wiring needed. The skill runs the
   project:
 
   ```bash
-  cp -r skills/office-document-regression .agents/skills/
+  cp -r skills/* .agents/skills/
   ```
 
-- **ChatGPT / ChatGPT Work** — add the skill folder through the Skills
-  feature; a workspace admin can share it with the whole team.
+- **ChatGPT / ChatGPT Work** — add the skill folders through the Skills
+  feature; a workspace admin can share them with the whole team.
 
 - **Any other skills-capable agent** — the [`skills`](https://github.com/vercel-labs/skills)
-  CLI reads this repository's marketplace file and copies the skill into the
+  CLI reads this repository's marketplace file and copies the skills into the
   agent's own skills directory (`-g` for every project, `-a <agent>` to pick
   the agent):
 
@@ -688,13 +700,13 @@ trigger, no prompt or `AGENTS.md` wiring needed. The skill runs the
   npx skills add kousunh/TemplateGate
   ```
 
-  Or copy the directory to wherever the agent's skills documentation says.
+  Or copy the directories to wherever the agent's skills documentation says.
 
-The strongest deployment is committing the skill into the *document*
+The strongest deployment is committing the skills into the *document*
 repository itself, next to the baseline and the policy:
 
 ```bash
-cp -r skills/office-document-regression <your-docs-repo>/.agents/skills/
+cp -r skills/* <your-docs-repo>/.agents/skills/
 ```
 
 `.agents/skills/` is the vendor-neutral location. Anyone who opens that

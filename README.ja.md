@@ -637,17 +637,22 @@ print(copy.path, len(copy.changes))
 
 ## AIエージェント向け
 
-`skills/office-document-regression/` に Agent Skill が入っています。
-「コピーを編集 → `templategate check` を実行 → JSONレポートを解釈 →
-**FAILを通すためにポリシーを書き換えることは絶対にしない**」
-という安全な作業手順をエージェントに教えます。
+`skills/` に Agent Skill が2つ入っています。
+
+- `office-document-regression` — 「コピーを編集 → `templategate check` を
+  実行 → JSONレポートを解釈 → **FAILを通すためにポリシーを書き換えることは
+  絶対にしない**」という安全な作業手順をエージェントに教えます。Office 文書の
+  編集を頼むと**自動で発火**します。
+- `show-office-changes` — 変更箇所に印を付け、修正点の一覧を付けた
+  確認用の写しを作ります。「修正点を出して」のように**頼んだときだけ**動き
+  (Claude Code では `/templategate:show-office-changes` でも呼べます)、
+  編集のたびに勝手に作ることはありません。
 
 形式はオープンな [Agent Skills](https://agentskills.io/specification) 規格
 (`SKILL.md` と、チェックが FAIL したときだけ読む詳細の `references/`)で、
 Claude Code・Codex・ChatGPT / ChatGPT Work のほか、対応エージェントが
-増え続けています(Gemini CLI、Cursor、GitHub Copilot など)。導入後は
-Office 文書の編集を頼まれたときに frontmatter の `description` を引き金に
-**スキルが自動で発火**します — プロンプトや `AGENTS.md` への記述は不要です。
+増え続けています(Gemini CLI、Cursor、GitHub Copilot など)。frontmatter の
+`description` が引き金になるので、プロンプトや `AGENTS.md` への記述は不要です。
 スキルは `templategate` CLI を実行するので、パッケージも入れておいてください。
 
 - **Claude Code** — このリポジトリはプラグインのマーケットプレイスも
@@ -658,12 +663,18 @@ Office 文書の編集を頼まれたときに frontmatter の `description` を
   /plugin install templategate@templategate
   ```
 
-  更新は `/plugin marketplace update templategate` で届きます。
+  更新するときは次の2つを実行し、Claude Code を再起動します:
+
+  ```bash
+  claude plugin marketplace update templategate
+  claude plugin update templategate@templategate
+  ```
+
   プラグインを使わずに同梱したい場合は、プロジェクトの `.claude/skills/`
   (全プロジェクトで使うなら `~/.claude/skills/`)へコピーします:
 
   ```bash
-  cp -r skills/office-document-regression .claude/skills/
+  cp -r skills/* .claude/skills/
   ```
 
 - **Codex** — リポジトリの `.agents/skills/`(作業ディレクトリから
@@ -671,7 +682,7 @@ Office 文書の編集を頼まれたときに frontmatter の `description` を
   `~/.agents/skills/`)へ:
 
   ```bash
-  cp -r skills/office-document-regression .agents/skills/
+  cp -r skills/* .agents/skills/
   ```
 
 - **ChatGPT / ChatGPT Work** — Skills 機能からスキルフォルダを追加します。
@@ -693,7 +704,7 @@ Office 文書の編集を頼まれたときに frontmatter の `description` を
 並べてスキルをコミットしておくことです:
 
 ```bash
-cp -r skills/office-document-regression <文書リポジトリ>/.agents/skills/
+cp -r skills/* <文書リポジトリ>/.agents/skills/
 ```
 
 `.agents/skills/` はベンダー中立の置き場所です。そのリポジトリを

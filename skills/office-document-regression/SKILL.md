@@ -159,7 +159,12 @@ that the report will not mention.
 templategate diff --baseline a.xlsx --candidate b.xlsx --json  # inspect all changes
 templategate snapshot file.xlsx                                 # what TemplateGate sees
 templategate init --target excel                                # policy template (draft for the user)
+templategate review --baseline a.xlsx --candidate b.xlsx        # copy of b with its changes marked
 ```
+
+`review` is for when the user asks to see the changes in the document itself
+(the `show-office-changes` skill has the details). Offer it if it would help;
+do not write a review copy unasked.
 
 When you show the outcome to the user, speak their language: `--report text
 --lang ja` (or `en`) renders the human-readable report. Keep `--report json`
