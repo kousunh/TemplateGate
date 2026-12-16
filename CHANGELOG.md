@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The repository is a Claude Code plugin marketplace
+  (`.claude-plugin/marketplace.json`): `/plugin marketplace add
+  kousunh/TemplateGate` then `/plugin install templategate@templategate`
+  installs the skill. The same file lets the `skills` CLI
+  (`npx skills add kousunh/TemplateGate`) install it into other agents.
+- Tests that pin the skill's frontmatter to the specification and check that
+  the marketplace lists every shipped skill.
 - `templategate review` and `templategate.review_copy()`: write a review copy
   of the candidate, in its own format, with every change marked in place and
   listed — a `TemplateGate changes` sheet in front for Excel (cells marked,
@@ -18,6 +25,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   colours chosen from those the document does not already use; `tracked`
   writes real Word tracked changes. `--lang ja` gives Japanese notes, list
   and file name (`_修正点` instead of `_changes`). Inputs are never modified.
+
+### Changed
+
+- The agent skill follows the current Agent Skills specification: its
+  `description` is written in the third person and names the triggers
+  (`*.policy.yaml`, `templategate`), the frontmatter declares `license` and
+  `compatibility` (the `templategate` CLI it runs), and the skill checks
+  that the CLI is installed before starting. The report reference and the
+  notes on mixed editors moved to `references/`, which the agent reads only
+  when a check fails; the hard rules stay in `SKILL.md`.
+- The Codex install path in the README is now `~/.agents/skills/`, where
+  current Codex looks for user skills.
 
 ## [0.1.3] - 2026-08-06
 

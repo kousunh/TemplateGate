@@ -592,15 +592,25 @@ print(copy.path, len(copy.changes))
 **FAILを通すためにポリシーを書き換えることは絶対にしない**」
 という安全な作業手順をエージェントに教えます。
 
-形式はオープンな Agent Skills 規格(`SKILL.md`)で、Claude Code・Codex・
-ChatGPT / ChatGPT Work のほか、対応エージェントが増え続けています
-(Gemini CLI、Cursor、GitHub Copilot など)。導入はディレクトリを
-1つコピーするだけ。以後は Office 文書の編集を頼まれたときに frontmatter の
-`description` を引き金に**スキルが自動で発火**します — プロンプトや
-`AGENTS.md` への記述は不要です。
+形式はオープンな [Agent Skills](https://agentskills.io/specification) 規格
+(`SKILL.md` と、チェックが FAIL したときだけ読む詳細の `references/`)で、
+Claude Code・Codex・ChatGPT / ChatGPT Work のほか、対応エージェントが
+増え続けています(Gemini CLI、Cursor、GitHub Copilot など)。導入後は
+Office 文書の編集を頼まれたときに frontmatter の `description` を引き金に
+**スキルが自動で発火**します — プロンプトや `AGENTS.md` への記述は不要です。
+スキルは `templategate` CLI を実行するので、パッケージも入れておいてください。
 
-- **Claude Code** — プロジェクトの `.claude/skills/`(全プロジェクトで
-  使うなら `~/.claude/skills/`)へ:
+- **Claude Code** — このリポジトリはプラグインのマーケットプレイスも
+  兼ねています。追加してプラグインを入れます:
+
+  ```text
+  /plugin marketplace add kousunh/TemplateGate
+  /plugin install templategate@templategate
+  ```
+
+  更新は `/plugin marketplace update templategate` で届きます。
+  プラグインを使わずに同梱したい場合は、プロジェクトの `.claude/skills/`
+  (全プロジェクトで使うなら `~/.claude/skills/`)へコピーします:
 
   ```bash
   cp -r skills/office-document-regression .claude/skills/
@@ -608,7 +618,7 @@ ChatGPT / ChatGPT Work のほか、対応エージェントが増え続けてい
 
 - **Codex** — リポジトリの `.agents/skills/`(作業ディレクトリから
   リポジトリルートまで自動走査されます。全プロジェクトで使うなら
-  `~/.codex/skills/`)へ:
+  `~/.agents/skills/`)へ:
 
   ```bash
   cp -r skills/office-document-regression .agents/skills/
@@ -617,9 +627,17 @@ ChatGPT / ChatGPT Work のほか、対応エージェントが増え続けてい
 - **ChatGPT / ChatGPT Work** — Skills 機能からスキルフォルダを追加します。
   ワークスペース管理者はチーム全体に共有できます。
 
-- **その他のエージェント** — 多くは `.agents/skills/` か、それに相当する
-  自前のディレクトリを読みます。各ツールのスキルのドキュメントを確認して
-  ください。
+- **その他のスキル対応エージェント** — [`skills`](https://github.com/vercel-labs/skills)
+  CLI がこのリポジトリのマーケットプレイスファイルを読み、各エージェントの
+  スキル用ディレクトリへコピーします(全プロジェクト用は `-g`、
+  エージェントの指定は `-a <agent>`):
+
+  ```bash
+  npx skills add kousunh/TemplateGate
+  ```
+
+  または、各ツールのスキルのドキュメントが示す場所へディレクトリを
+  コピーしてください。
 
 いちばん強い配り方は、**文書リポジトリ自体に**ベースライン・ポリシーと
 並べてスキルをコミットしておくことです:
