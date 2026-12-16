@@ -188,6 +188,15 @@ def test_review_keeps_the_candidates_file_type(excel_pair, tmp_path):
         review_copy(base, cand, tmp_path / "out.docx")
 
 
+def test_review_refuses_a_legacy_xls_candidate(tmp_path):
+    base = tmp_path / "old.xls"
+    cand = tmp_path / "old.edited.xls"
+    for path in (base, cand):
+        path.write_bytes(b"")
+    with pytest.raises(ValueError, match="xlsx"):
+        review_copy(base, cand)
+
+
 def test_default_output_names():
     assert default_output("dir/report.docx").as_posix() == "dir/report_changes.docx"
     assert default_output("dir/report.docx", "ja").name == "report_修正点.docx"

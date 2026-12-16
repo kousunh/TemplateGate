@@ -64,6 +64,12 @@ def review_copy(baseline: str | Path, candidate: str | Path,
     lang = normalise(lang)
     t = Translator(lang)
     baseline, candidate = Path(baseline), Path(candidate)
+    if candidate.suffix.lower() == ".xls":
+        # The copy is written with openpyxl, which cannot write the binary
+        # 97-2003 format.  Refused up front rather than producing an .xls
+        # name on a file that is really .xlsx.
+        raise ValueError("review copies need .xlsx or .xlsm; save the .xls "
+                         "candidate as .xlsx first")
     target = detect_target(candidate)
     if mark not in _MARKS_FOR[target]:
         raise ValueError(message("review.bad_mark", mark=mark, target=target))
