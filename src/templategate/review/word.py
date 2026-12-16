@@ -486,7 +486,7 @@ def _plain_run(paragraph, text: str, *, bold=False, size=None, grey=False):
     return run
 
 
-def _add_banner(doc, count: int, mark: str, t: Translator, overwrite: bool = False) -> None:
+def _add_banner(doc, count: int, mark: str, t: Translator) -> None:
     body = doc.element.body
     paragraph = OxmlElement("w:p")
     first = next((child for child in body if _local(child) != "sectPr"), None)
