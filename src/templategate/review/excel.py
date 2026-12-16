@@ -14,7 +14,7 @@ from copy import copy
 from pathlib import Path
 
 from openpyxl import load_workbook
-from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, MergedCell
 from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils.cell import get_column_letter, range_boundaries
@@ -50,7 +50,7 @@ _MAX_RANGE_CELLS = 400
 
 
 def write_review(baseline: Path, candidate: Path, output: Path, *,
-                 changes: list[Change], mark: str, t: Translator) -> str | None:
+                 changes: list[Change], mark: str, t: Translator, overwrite: bool = False) -> str | None:
     keep_vba = candidate.suffix.lower() == ".xlsm"
     wb = load_workbook(candidate, keep_vba=keep_vba, rich_text=True)
 
@@ -65,6 +65,8 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
         if target is None:
             continue
         ws, cells = target
+        # Only the anchor of a merged range can carry a comment.
+        cells = list(dict.fromkeys(_anchor(ws, coord) for coord in cells))
         links[index] = (ws.title, cells[0])
         if change.attribute not in _CELL_ATTRIBUTES:
             continue
@@ -77,11 +79,19 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
         _annotate(cell, cell_changes, t)
 
     _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t)
-    common.save_atomically(output, wb.save)
+    common.save_atomically(output, wb.save, overwrite=overwrite)
     return colour
 
 
 # --- where a change lives --------------------------------------------------
+
+def _anchor(ws, coord: str) -> str:
+    if isinstance(ws[coord], MergedCell):
+        for merged in ws.merged_cells.ranges:
+            if coord in merged:
+                return merged.start_cell.coordinate
+    return coord
+
 
 def _renames(changes: list[Change]) -> dict[str, str]:
     """Baseline sheet name -> candidate sheet name, for renamed sheets.
@@ -174,10 +184,8 @@ def _pick_colour(wb, mark: str) -> str | None:
 def _used(wb, colours_of) -> set[str]:
     used: set[str] = set()
     for ws in wb.worksheets:
-        for row in ws.iter_rows():
-            for cell in row:
-                if not cell.has_style:
-                    continue
+        for cell in ws._cells.values():
+            if cell.has_style:
                 used.update(c for c in colours_of(cell) if c)
     return used
 

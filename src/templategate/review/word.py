@@ -366,13 +366,6 @@ def _outermost(run, paragraph):
     return run
 
 
-def _container(paragraph):
-    node = paragraph.getparent()
-    while node is not None and _local(node) not in ("tc", "body"):
-        node = node.getparent()
-    return node
-
-
 def _top_level(paragraph, body):
     node = paragraph
     while node.getparent() is not None and node.getparent() is not body:
@@ -422,13 +415,22 @@ def mark_document(base_body, cand_body, marker: Marker) -> None:
             previous = removed
 
 
+def _cell_path(paragraph) -> tuple[int, ...]:
+    """Table, row and cell indices, including any enclosing tables."""
+    path = []
+    for node in paragraph.iterancestors():
+        if _local(node) in ("tc", "tr", "tbl"):
+            path.append(sum(1 for _ in node.itersiblings(node.tag, preceding=True)))
+    return tuple(reversed(path))
+
+
 def _place(removed, old, previous, following, body) -> None:
     """Put a removed paragraph back as close to where it was as possible."""
-    in_cell = _local(_container(old)) == "tc"
+    location = _cell_path(old)
     for neighbour, after in ((previous, True), (following, False)):
         if neighbour is None:
             continue
-        if (_local(_container(neighbour)) == "tc") == in_cell:
+        if _cell_path(neighbour) == location:
             (neighbour.addnext if after else neighbour.addprevious)(removed)
             return
     anchor = previous if previous is not None else following
@@ -458,7 +460,7 @@ def _pick_colour(document_element, mark: str):
 
 
 def write_review(baseline: Path, candidate: Path, output: Path, *,
-                 changes: list[Change], mark: str, t: Translator):
+                 changes: list[Change], mark: str, t: Translator, overwrite: bool = False):
     base_doc = Document(str(baseline))
     doc = Document(str(candidate))
     body = doc.element.body
@@ -468,7 +470,7 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
         mark_document(base_doc.element.body, body, marker)
     _add_banner(doc, len(changes), mark, t)
     _add_list(doc, baseline, candidate, changes, mark, t)
-    common.save_atomically(output, doc.save)
+    common.save_atomically(output, doc.save, overwrite=overwrite)
     if mark == "fill":
         return next(name for name, value in HIGHLIGHTS if value == colour)
     return colour
@@ -484,7 +486,7 @@ def _plain_run(paragraph, text: str, *, bold=False, size=None, grey=False):
     return run
 
 
-def _add_banner(doc, count: int, mark: str, t: Translator) -> None:
+def _add_banner(doc, count: int, mark: str, t: Translator, overwrite: bool = False) -> None:
     body = doc.element.body
     paragraph = OxmlElement("w:p")
     first = next((child for child in body if _local(child) != "sectPr"), None)

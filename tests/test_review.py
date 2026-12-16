@@ -355,3 +355,55 @@ def test_cli_review_rejects_tracked_for_excel(excel_pair, capsys):
     assert main(["review", "--baseline", str(base), "--candidate", str(cand),
                  "--mark", "tracked"]) == 2
     assert "tracked" in capsys.readouterr().err
+
+
+def test_review_added_merge(tmp_path):
+    base = _workbook(tmp_path / "base.xlsx", {"A1": "A", "B1": "B"})
+    cand = tmp_path / "merged.xlsx"
+    wb = load_workbook(base)
+    wb.active.merge_cells("A1:B1")
+    wb.save(cand)
+    assert main(["review", "--baseline", str(base), "--candidate", str(cand)]) == 0
+    sheet = load_workbook(default_output(cand))["Plan"]
+    assert sheet["A1"].comment and sheet["A1"].fill.patternType == "solid"
+    assert sheet["B1"].comment is None
+
+
+def test_review_sparse_sheet(tmp_path):
+    from templategate.review.excel import _pick_colour
+
+    base = _workbook(tmp_path / "base.xlsx", {"Z100": 1})
+    cand = _workbook(tmp_path / "sparse.xlsx", {"Z100": 2})
+    wb = load_workbook(cand)
+    _pick_colour(wb, "fill")
+    assert len(wb.active._cells) == 1
+    assert main(["review", "--baseline", str(base), "--candidate", str(cand)]) == 0
+    assert load_workbook(default_output(cand))["Plan"]["Z100"].comment
+
+
+def test_review_deleted_cell_paragraph(tmp_path):
+    base, cand = tmp_path / "base.docx", tmp_path / "edited.docx"
+    doc = Document()
+    left, right = doc.add_table(rows=1, cols=2).rows[0].cells
+    left.text, right.text = "A", "B"
+    doc.save(cand)
+    right.paragraphs[0].insert_paragraph_before("deleted")
+    doc.save(base)
+    result = review_copy(base, cand)
+    cells = Document(result.path).tables[0].rows[0].cells
+    assert [cell.text for cell in cells] == ["A", "deleted\nB"]
+
+
+def test_review_concurrent_output(excel_pair, tmp_path, monkeypatch):
+    out = tmp_path / "out.xlsx"
+    save = Workbook.save
+
+    def concurrent_save(book, filename):
+        save(book, filename)
+        out.write_bytes(b"other writer")
+
+    monkeypatch.setattr(Workbook, "save", concurrent_save)
+    with pytest.raises(FileExistsError):
+        review_copy(*excel_pair, output=out)
+    assert out.read_bytes() == b"other writer"
+    assert not list(tmp_path.glob(".templategate-*"))

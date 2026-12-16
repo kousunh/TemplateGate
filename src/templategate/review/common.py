@@ -56,17 +56,22 @@ def first_unused(palette: Iterable[str], used: set[str]) -> str:
     return palette[0]
 
 
-def save_atomically(path: Path, save: Callable[[str], None]) -> None:
+def save_atomically(path: Path, save: Callable[[str], None], *,
+                    overwrite: bool = False) -> None:
     """Write through a temporary file, so a failed save leaves nothing half-done."""
     handle, temp = tempfile.mkstemp(prefix=".templategate-", suffix=path.suffix,
                                     dir=str(path.parent))
     os.close(handle)
     try:
         save(temp)
-        os.replace(temp, path)
-    except BaseException:
+        if overwrite:
+            os.replace(temp, path)
+        elif os.name == "nt":
+            os.rename(temp, path)  # Windows refuses an existing destination.
+        else:
+            os.link(temp, path)  # Publish without replacing a concurrent writer.
+    finally:
         try:
             os.unlink(temp)
         except OSError:
             pass
-        raise

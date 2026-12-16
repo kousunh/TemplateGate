@@ -98,7 +98,7 @@ def review_copy(baseline: str | Path, candidate: str | Path,
     else:
         from .word import write_review
     colour = write_review(baseline, candidate, out, changes=changes,
-                          mark=mark, t=t)
+                          mark=mark, t=t, overwrite=overwrite)
     return ReviewResult(path=out, target=target, mark=mark,
                         colour=colour, changes=changes)
 
