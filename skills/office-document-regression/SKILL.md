@@ -1,7 +1,7 @@
 ---
 name: office-document-regression
 description: >
-  Safely edit an existing Excel (.xlsx/.xlsm) or Word (.docx) file and
+  Safely edit an existing Excel (.xlsx/.xlsm/.xls) or Word (.docx) file and
   verify the result with TemplateGate before delivering it. Use for ANY
   request to modify, update, fill in or correct an existing Office
   document — quotes, invoices, order forms, reports, contracts, forms
@@ -24,7 +24,10 @@ this workflow exactly.
    repository). It defines what you may change (`allow`) and what must never
    change (`protect`, `structural`). If no policy exists, ask the user for
    one or propose a draft **for the user to review** — see the hard rules.
-3. **Make your edits on the candidate copy.**
+3. **Make your edits on the candidate copy.** An `.xls` (Excel 97-2003)
+   file must come back as `.xls`: openpyxl cannot write that format, so edit
+   it in Excel or LibreOffice instead of saving an `.xlsx` copy — the gate
+   reports a format change as a violation.
 4. **Run the check:**
 
    ```bash

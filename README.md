@@ -9,7 +9,7 @@
 AI agents (Claude Code, Codex, ChatGPT, ...) are great at editing Excel and Word
 files — and occasionally destroy a formula, a merged cell, or a print layout
 while doing it. TemplateGate is a **read-only regression test** for
-`.xlsx` / `.xlsm` / `.docx` files: it compares a *baseline* (before the edit)
+`.xlsx` / `.xlsm` / `.xls` / `.docx` files: it compares a *baseline* (before the edit)
 with a *candidate* (after the edit) and verifies that **only the changes your
 policy allows were made**.
 
@@ -85,7 +85,8 @@ To try the latest unreleased revision, replace `templategate` with
 
 Requires Python 3.10+. No Office installation and no network access are needed
 to run a check. Dependencies: openpyxl, python-docx (which brings lxml),
-Pillow, and PyYAML.
+Pillow, and PyYAML. Legacy `.xls` workbooks need the optional `xls` extra —
+see [Legacy .xls workbooks](#legacy-xls-workbooks).
 
 ## Quick start
 
@@ -333,6 +334,48 @@ detection of style-definition tampering: setting every paragraph to 4pt white
 text through a style change touches nothing *but* that part, so an allow rule
 for it lets the change through silently. Re-baselining gives up nothing, which
 is why it is the recommendation and this is the fallback.
+
+### Legacy .xls workbooks
+
+Excel 97-2003 workbooks (`.xls`) are checked the same way, with the same
+policies, selectors and reports. They need one optional extra, because the
+binary format has its own reader ([xlrd](https://pypi.org/project/xlrd/)):
+
+```bash
+uv tool install 'templategate[xls]'    # or: pip install 'templategate[xls]'
+templategate check --baseline estimate.xls --candidate estimate.edited.xls \
+  --policy templategate.policy.yaml
+```
+
+Without the extra, a `.xls` is refused with exit code `2` and the install
+hint — never half-checked.
+
+Compared exactly, as for `.xlsx`: values, formulas (decompiled from the
+workbook's own records, including filled-down shared formulas and array
+formulas), cell formats, merged cells, row heights and column widths, hidden
+rows and columns, sheet order, visibility and protection, headers and
+footers, page setup, defined names (including the print area), data
+validation, conditional formatting, notes, hyperlinks, external workbook
+links and the VBA project.
+
+Fingerprinted rather than itemised: pictures, shapes and textboxes, embedded
+charts, pivot tables, and every record the reader does not recognise. Losing
+or changing any of them fails the check, but the report names the sheet
+(`package#drawings:Workbook#Sheet1/drawings`) rather than the picture. Use
+`.xlsx` if you need image-by-image detail.
+
+Some things to know:
+
+- Only BIFF8 files (Excel 97 and later) are supported; Excel 95 and older
+  files are refused. An `.xlsx` that was merely renamed to `.xls` is refused
+  with a message saying so.
+- Editing a note also reports the drawing layer of its sheet, because Excel
+  stores the note's text box there.
+- An `.xls` compared with its `.xlsx` copy reports `workbook#format`
+  (`xls -> xlsx`). The two readers agree on values and formulas, but
+  formatting can differ in spelling between them (a palette colour versus a
+  theme colour, for example), so keep baseline and candidate in the same
+  format.
 
 ### Choosing a mode
 

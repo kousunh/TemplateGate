@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Legacy Excel 97-2003 workbooks (`.xls`, BIFF8) can now be checked, diffed
+  and snapshotted wherever `.xlsx` can, with the same policies and reports.
+  Install the optional reader with `pip install 'templategate[xls]'`; without
+  it a `.xls` is refused with that hint rather than half-checked.
+  - Values, cell formats, merges, row and column layout, sheet visibility,
+    order and protection, headers and footers, page setup, defined names,
+    data validation, conditional formatting, notes, hyperlinks, external
+    workbook links and the VBA project are compared.
+  - Formulas are decompiled from the workbook's own records, including
+    shared (filled-down) and array formulas, so a formula replaced by the
+    number it showed is caught exactly as it is in `.xlsx`.
+  - What cannot be modelled — drawings and pictures, embedded charts, pivot
+    tables, and any record the reader does not recognise — is fingerprinted
+    per sheet, so losing it still fails the check.
+  - Comparing an `.xls` with its `.xlsx` copy reports the format change.
+- The GitHub Action installs the `.xls` reader.
+
 ## [0.1.3] - 2026-08-06
 
 ### Fixed

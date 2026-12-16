@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         description=(
             "Policy-as-code acceptance gate for AI-edited Office documents. "
-            "Verifies that only intended changes were made to .xlsx/.xlsm/.docx files."
+            "Verifies that only intended changes were made to .xlsx/.xlsm/.xls/.docx files."
         ),
         epilog=(
             "Exit codes:\n"
@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Print everything TemplateGate can see in one document.",
         epilog="Examples:\n  templategate snapshot plan.xlsx --output plan.snapshot.json")
     p_snap.add_argument("file", metavar="FILE",
-                        help="the .xlsx/.xlsm/.docx file to inspect")
+                        help="the .xlsx/.xlsm/.xls/.docx file to inspect")
     p_snap.add_argument("--output", metavar="FILE",
                         help="write the JSON to a file instead of stdout")
 

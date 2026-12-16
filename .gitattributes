@@ -10,3 +10,4 @@
 # Office documents are binary
 *.docx binary
 *.xlsx binary
+*.xls binary
