@@ -1,0 +1,33 @@
+{
+  "name": "templategate",
+  "description": "Agent skill for editing Excel and Word files safely, checked by TemplateGate",
+  "owner": {
+    "name": "TemplateGate contributors",
+    "url": "https://github.com/kousunh/TemplateGate"
+  },
+  "plugins": [
+    {
+      "name": "templategate",
+      "source": "./",
+      "strict": false,
+      "description": "Edit existing .xlsx/.xlsm/.docx files on a copy and verify them with templategate check before delivering",
+      "author": {
+        "name": "TemplateGate contributors"
+      },
+      "homepage": "https://github.com/kousunh/TemplateGate",
+      "repository": "https://github.com/kousunh/TemplateGate",
+      "license": "MIT",
+      "keywords": [
+        "excel",
+        "word",
+        "office",
+        "policy-as-code",
+        "regression"
+      ],
+      "category": "productivity",
+      "skills": [
+        "./skills/office-document-regression"
+      ]
+    }
+  ]
+}
