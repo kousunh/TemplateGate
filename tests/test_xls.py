@@ -370,3 +370,130 @@ def test_cli_snapshot_prints_clean_json(plan, capsys):
     assert main(["snapshot", str(plan())]) == 0
     out = capsys.readouterr().out
     assert json.loads(out)["format"] == "xls"
+
+
+@pytest.mark.parametrize("before,after", [(True, 1), (False, 0), (None, "#N/A")])
+def test_xls_value_types(tmp_path, before, after):
+    def save(name, value):
+        wb = xlwt.Workbook()
+        sheet = wb.add_sheet("Plan")
+        if value is None:
+            sheet.row(0).set_cell_error(0, 42)
+        else:
+            sheet.write(0, 0, value)
+        wb.save(str(tmp_path / name))
+        return tmp_path / name
+
+    assert ("Plan!A1", ATTR_VALUE) in _changes(save("a.xls", before), save("b.xls", after))
+
+
+def test_password_change(tmp_path):
+    def save(password):
+        wb = xlwt.Workbook()
+        sheet = wb.add_sheet("Plan")
+        sheet.protect = True
+        sheet.password = password
+        path = tmp_path / (password + ".xls")
+        wb.save(str(path))
+        return path
+
+    assert ("Plan#protection", ATTR_PROTECTION) in _changes(save("first"), save("second"))
+
+
+@pytest.mark.parametrize("swap", [True, False])
+def test_link_destination(plan, swap):
+    sheet = _book(plan).sheet_by_index(0)
+    links = []
+    for row in range(2):
+        link = xlrd.sheet.Hyperlink()
+        link.frowx = link.lrowx = row
+        link.fcolx = link.lcolx = 0
+        link.url_or_path = f"https://example.org/{row}"
+        link.textmark = "start"
+        links.append(link)
+    sheet.hyperlink_list = links
+    before = legacy._hyperlinks(sheet, "Plan")
+    if swap:
+        a, b = links
+        a.url_or_path, b.url_or_path = b.url_or_path, a.url_or_path
+    else:
+        links[0].textmark = "end"
+    assert before != legacy._hyperlinks(sheet, "Plan")
+
+
+def _formula(tokens, extra=b""):
+    return legacy.FORMULA, bytes(20) + struct.pack("<H", len(tokens)) + tokens + extra, 0
+
+
+@pytest.mark.parametrize("array", [False, True])
+def test_constant_array_payload(plan, array):
+    book = _book(plan)
+    tokens = b"\x20" + bytes(7) + b"\x42\x01\x04\x00"  # SUM({x,y})
+
+    def read(x, y):
+        extra = struct.pack("<BHBdBd", 1, 0, 1, x, 1, y)
+        records = [_formula(tokens, extra)]
+        if array:
+            records = [_formula(b"\x01" + bytes(4)),
+                       (legacy.ARRAY, bytes(12) + struct.pack("<H", len(tokens))
+                        + tokens + extra, 0)]
+        return legacy._FormulaReader(book, records).cells
+
+    assert read(1, 2) != read(2, 1)
+
+
+def test_table_input(plan):
+    book = _book(plan)
+
+    def read(row):
+        records = [_formula(b"\x02" + bytes(4)),
+                   (legacy.TABLE, bytes(8) + struct.pack("<4H", row, 1, 0, 0), 0)]
+        return legacy._FormulaReader(book, records).cells
+
+    assert read(2) != read(3)
+
+
+def test_shared_pointer_mismatch(plan):
+    book = _book(plan)
+
+    def read(anchor):
+        records = [_formula(struct.pack("<BHH", 1, anchor, 0)),
+                   (legacy.SHRFMLA, struct.pack("<HHBBBBH", 0, 1, 0, 0, 0, 2, 3)
+                    + b"\x1e\x02\x00", 0)]
+        return legacy._FormulaReader(book, records).cells
+
+    assert read(0)
+    with pytest.raises(ValueError, match="shared formula"):
+        read(9)
+
+
+@pytest.mark.parametrize("body", [struct.pack("<HH", legacy.DV, 10) + b"x",
+                                  bytes(4) + struct.pack("<HH", legacy.EOF, 0)])
+def test_invalid_record_boundary(body):
+    with pytest.raises(ValueError):
+        list(legacy._records(struct.pack("<HH", legacy.BOF, 0) + body))
+
+
+@pytest.mark.parametrize("rid", [legacy.DV, legacy.CONDFMT, legacy.CF])
+def test_rule_continuation(plan, rid):
+    book = _book(plan)
+
+    def read(tail):
+        records = [(legacy.CONDFMT, bytes(14), 0)] if rid == legacy.CF else []
+        records.extend([(rid, b"part", 0), (legacy.CONTINUE, tail, 0)])
+        parsed = legacy._SheetRecords(book, records)
+        return parsed.families, parsed.conditional_formatting, parsed.data_validation
+
+    assert read(b"a") != read(b"b")
+
+
+def test_continued_array_constant(plan):
+    book = _book(plan)
+
+    def read(value):
+        tokens = b"\x20" + bytes(7)
+        records = [_formula(tokens, struct.pack("<BHBd", 1, 0, 1, 2)),
+                   (legacy.CONTINUE, struct.pack("<Bd", 1, value), 0)]
+        return legacy._FormulaReader(book, records).cells
+
+    assert read(1) != read(3)

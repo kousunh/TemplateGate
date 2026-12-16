@@ -41,7 +41,6 @@ from .snapshot import (
     GENERAL_FORMAT,
     _LOCALE_BUILTIN_DATE_IDS,
     _LOCALE_BUILTIN_HINTS,
-    _plain,
 )
 
 INSTALL_HINT = ("reading .xls files needs the optional xlrd package: "
@@ -170,9 +169,15 @@ def _records(stream: bytes, start: int = 0):
     while pos + 4 <= size:
         rid, length = struct.unpack_from("<HH", stream, pos)
         if rid == 0 and length == 0:
-            break
+            if any(stream[pos:]):
+                raise ValueError(f"unexpected zero record at {pos}")
+            return
+        if pos + 4 + length > size:
+            raise ValueError(f"truncated BIFF record at {pos}")
         yield rid, pos, stream[pos + 4:pos + 4 + length]
         pos += 4 + length
+    if any(stream[pos:]):
+        raise ValueError(f"truncated BIFF header at {pos}")
 
 
 def _substream(stream: bytes, start: int):
@@ -255,6 +260,14 @@ def _tidy(text: str) -> str:
                    for index, piece in enumerate(pieces))
 
 
+def _formula_parts(body: bytes, start: int) -> tuple[bytes, bytes]:
+    """Separate the token stream from trailing data such as array constants."""
+    end = start + struct.unpack_from("<H", body, start - 2)[0]
+    if end > len(body):
+        raise ValueError("truncated BIFF formula")
+    return body[start:end], body[end:]
+
+
 class _FormulaReader:
     """Decompiles the formulas of one worksheet substream.
 
@@ -271,32 +284,41 @@ class _FormulaReader:
         self._book = book
         self._xl = xlformula
         self.cells: dict[tuple[int, int], object] = {}
-        shared, arrays, tables = [], {}, {}
+        shared, arrays, tables = {}, {}, {}
         pending = []
-        for rid, body, depth in records:
-            if depth:
+        for index, (rid, body, depth) in enumerate(records):
+            if depth or rid not in (FORMULA, SHRFMLA, ARRAY, TABLE):
                 continue
+            # Array constants can extend into one or more CONTINUE records.
+            end = index + 1
+            while end < len(records) and records[end][0] == CONTINUE and not records[end][2]:
+                end += 1
+            if end > index + 1:
+                body = b"".join(chunk for _, chunk, _ in records[index:end])
             if rid == FORMULA and len(body) >= 22:
                 row, col = struct.unpack_from("<HH", body, 0)
-                (cce,) = struct.unpack_from("<H", body, 20)
-                pending.append((row, col, body[22:22 + cce]))
+                pending.append((row, col, _formula_parts(body, 22)))
             elif rid == SHRFMLA and len(body) >= 10:
                 r1, r2, c1, c2 = struct.unpack_from("<HHBB", body, 0)
-                (cce,) = struct.unpack_from("<H", body, 8)
-                shared.append(((r1, r2, c1, c2), body[10:10 + cce]))
+                # SHRFMLA follows the first FORMULA in the shared group.
+                if not pending:
+                    raise ValueError("shared formula without an anchor")
+                shared[pending[-1][:2]] = ((r1, r2, c1, c2), _formula_parts(body, 10))
             elif rid == ARRAY and len(body) >= 14:
                 r1, r2, c1, c2 = struct.unpack_from("<HHBB", body, 0)
-                (cce,) = struct.unpack_from("<H", body, 12)
-                arrays[(r1, c1)] = ((r1, r2, c1, c2), body[14:14 + cce])
+                arrays[(r1, c1)] = ((r1, r2, c1, c2), _formula_parts(body, 14))
             elif rid == TABLE and len(body) >= 6:
                 r1, r2, c1, c2 = struct.unpack_from("<HHBB", body, 0)
-                tables[(r1, c1)] = ((r1, r2, c1, c2), body[6:])
-        for row, col, tokens in pending:
-            self.cells[(row, col)] = self._resolve(row, col, tokens, shared,
-                                                   arrays, tables)
+                tables[(r1, c1)] = body
+        for row, col, parts in pending:
+            self.cells[(row, col)] = self._resolve(row, col, parts, shared, arrays, tables)
 
-    def _text(self, tokens: bytes, kind, row: int, col: int) -> str:
+    def _text(self, parts: tuple[bytes, bytes], kind, row: int, col: int) -> str:
         """``=`` + the decompiled formula, or a fingerprint if it will not."""
+        tokens, extra = parts
+        if extra:
+            # xlrd only decompiles rgce. Include rgcb in the fingerprint.
+            return f"=<formula {_sha(struct.pack('<H', len(tokens)) + tokens + extra)[:12]}>"
         try:
             text = self._xl.decompile_formula(self._book, tokens, len(tokens),
                                               kind, browx=row, bcolx=col)
@@ -308,10 +330,15 @@ class _FormulaReader:
         # compared by its tokens, and says so.
         return f"=<unreadable formula {_sha(tokens)[:12]}>"
 
-    def _resolve(self, row, col, tokens, shared, arrays, tables):
-        if not tokens or tokens[0] != 0x01 or len(tokens) < 5:  # not tExp
-            return self._text(tokens, self._xl.FMLA_TYPE_CELL, row, col)
+    def _resolve(self, row, col, parts, shared, arrays, tables):
+        tokens, extra = parts
+        if extra or len(tokens) != 5 or tokens[0] not in (1, 2):  # tExp or tTbl
+            return self._text(parts, self._xl.FMLA_TYPE_CELL, row, col)
         anchor = struct.unpack_from("<HH", tokens, 1)
+        if tokens[0] == 2:
+            if anchor not in tables:
+                return f"=<unresolved table {_sha(tokens)[:12]}>"
+            return ("data_table", _sha(tables[anchor])[:12])
         if anchor in arrays:
             (r1, r2, c1, c2), body = arrays[anchor]
             if (row, col) != anchor:
@@ -320,14 +347,11 @@ class _FormulaReader:
             ref = (f"{get_column_letter(c1 + 1)}{r1 + 1}:"
                    f"{get_column_letter(c2 + 1)}{r2 + 1}")
             return ("array", ref, self._text(body, self._xl.FMLA_TYPE_ARRAY, r1, c1))
-        if anchor in tables:
-            (r1, r2, c1, c2), body = tables[anchor]
-            return ("data_table", f"{get_column_letter(c1 + 1)}{r1 + 1}",
-                    _sha(body)[:12])
-        for (r1, r2, c1, c2), body in shared:
+        if anchor in shared:
+            (r1, r2, c1, c2), body = shared[anchor]
             if r1 <= row <= r2 and c1 <= col <= c2:
                 return self._text(body, self._xl.FMLA_TYPE_SHARED, row, col)
-        return f"=<unresolved shared formula {_sha(tokens)[:12]}>"
+        raise ValueError(f"inconsistent shared formula pointer at {(row, col)}")
 
 
 # --------------------------------------------------------------------------
@@ -440,7 +464,7 @@ def _value(book, cell, xf):
     if kind == xlrd.XL_CELL_BOOLEAN:
         return bool(value)
     if kind == xlrd.XL_CELL_ERROR:
-        return xlrd.error_text_from_code.get(value, f"#ERR{value}")
+        return ("error", xlrd.error_text_from_code.get(value, f"#ERR{value}"))
     is_date = kind == xlrd.XL_CELL_DATE or (
         kind == xlrd.XL_CELL_NUMBER and xf is not None
         and xf.format_key in _LOCALE_BUILTIN_DATE_IDS)
@@ -534,7 +558,12 @@ class _SheetRecords:
                 self.families["charts"].append(tagged)
                 continue
             if rid == CONTINUE:
-                if last_family is not None:
+                if rules:
+                    rules[-1] += tagged
+                elif rules is not None:
+                    # A continuation of CONDFMT itself precedes the first rule.
+                    self.families["records"].append(tagged)
+                elif last_family is not None:
                     self.families[last_family].append(tagged)
                 continue
             if rid == CF and rules is not None:
@@ -545,7 +574,8 @@ class _SheetRecords:
                 (flag,) = struct.unpack_from("<H", body, 0)
                 key = {PROTECT: "sheet", OBJPROTECT: "objects",
                        SCENPROTECT: "scenarios", PASSWORD: "password"}[rid]
-                self.protection[key] = bool(flag)
+                self.protection[key] = (
+                    _sha(body)[:12] if rid == PASSWORD and flag else bool(flag))
             elif rid in (HEADER, FOOTER):
                 text = _header_footer_text(body)
                 sections = _split_sections(text) if text else {}
@@ -563,6 +593,7 @@ class _SheetRecords:
                 self.calc_mode = {0: "manual", 1: "auto", -1: "autoNoTable"}.get(mode)
             elif rid == DV:
                 self._read_validation(body)
+                last_family = "records"
             elif rid == CONDFMT:
                 rules = []
                 self._conditional.append((self._condfmt_range(body), rules))
@@ -571,6 +602,7 @@ class _SheetRecords:
                 # their ranges inside a future-record header; they are kept
                 # under one key rather than parsed.
                 self._conditional.append(("(Excel 2007+ rules)", [tagged]))
+                last_family = "records"
             elif rid in _DRAWING_RECORDS:
                 self.families["drawings"].append(tagged)
                 last_family = "drawings"
@@ -943,7 +975,7 @@ def _cells(book, sheet, formulas: dict, default_font: tuple) -> dict:
         for col in range(sheet.row_len(row)):
             cell = sheet.cell(row, col)
             xf = book.xf_list[cell.xf_index] if cell.xf_index is not None else None
-            value = _plain(_value(book, cell, xf))
+            value = _value(book, cell, xf)
             formula = formulas.get((row, col))
             fmt = _format_key(book, xf, default_font) if xf is not None else None
             runs = (_rich_runs(book, cell.value, runlists.get((row, col)))
@@ -974,9 +1006,13 @@ def _notes(sheet, name: str) -> dict[str, str]:
 def _hyperlinks(sheet, name: str) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for link in getattr(sheet, "hyperlink_list", []) or []:
-        target = link.url_or_path or (f"#{link.textmark}" if link.textmark else None)
+        target = link.url_or_path or ""
+        if link.textmark:
+            target += f"#{link.textmark}"
         if target:
-            out.setdefault(target, []).append(name)
+            start = f"{get_column_letter(link.fcolx + 1)}{link.frowx + 1}"
+            end = f"{get_column_letter(link.lcolx + 1)}{link.lrowx + 1}"
+            out.setdefault(target, []).append(f"{name}!{start}:{end}")
     return out
 
 
