@@ -1,0 +1,72 @@
+"""Pieces shared by the Excel and Word review copies."""
+
+from __future__ import annotations
+
+import os
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Iterable
+
+from ..core.messages import Translator, say
+from ..core.model import Change
+from ..reporters.text_reporter import human
+
+# How long a before/after value may run in a note or list row.  Long enough
+# for a sentence, short enough that one rewritten paragraph does not turn the
+# list into a copy of the document.
+_VALUE_LIMIT = 200
+
+
+@dataclass
+class Row:
+    kind: str
+    before: str
+    after: str
+    note: str
+
+
+def describe(change: Change, t: Translator) -> Row:
+    """One change as the four things a reviewer reads about it."""
+    key = f"review.attr.{change.attribute}"
+    kind = t(key)
+    if kind == key:  # no friendlier word than the policy vocabulary itself
+        kind = change.attribute
+    note = say(change.detail, t) if change.detail else ""
+    structured = isinstance(change.old, dict) or isinstance(change.new, dict)
+    # "present -> none" says nothing the note ("sheet removed") does not.
+    if note and all(side is None or side == "present"
+                    for side in (change.old, change.new)):
+        return Row(kind, "", "", note)
+    if structured and note:
+        # A named delta already spells the fields out in the note; repeating
+        # them as two dict dumps would only be noise.
+        return Row(kind, "", "", note)
+    return Row(kind, human(change.old, _VALUE_LIMIT, t),
+               human(change.new, _VALUE_LIMIT, t), note)
+
+
+def first_unused(palette: Iterable[str], used: set[str]) -> str:
+    """The first colour of the palette the document does not use itself."""
+    palette = list(palette)
+    used = {colour.upper() for colour in used}
+    for colour in palette:
+        if colour.upper() not in used:
+            return colour
+    return palette[0]
+
+
+def save_atomically(path: Path, save: Callable[[str], None]) -> None:
+    """Write through a temporary file, so a failed save leaves nothing half-done."""
+    handle, temp = tempfile.mkstemp(prefix=".templategate-", suffix=path.suffix,
+                                    dir=str(path.parent))
+    os.close(handle)
+    try:
+        save(temp)
+        os.replace(temp, path)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise

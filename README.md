@@ -446,10 +446,50 @@ one run stays readable to somebody else without unsetting a variable the rest
 of the job depends on. The JSON report never moves: agents and CI parse it as
 a contract, in English, whatever `--lang` says.
 
+### Seeing the changes in the document itself
+
+A report says *what* changed; a review copy shows *where*. `review` writes
+the edited document again, in its own format, with every change marked in
+place and listed — so the person signing off can open it in Excel or Word:
+
+```bash
+templategate review --baseline plan.xlsx --candidate plan.edited.xlsx
+# -> plan.edited_changes.xlsx
+templategate review --baseline contract.docx --candidate contract.edited.docx --lang ja
+# -> contract.edited_修正点.docx
+```
+
+- **Excel:** changed cells are marked, each with a note giving the old and new
+  value, and a `TemplateGate changes` sheet (`修正点一覧` with `--lang ja`) is
+  added in front, listing every change with a link to its cell.
+- **Word:** paragraphs are aligned against the baseline and only the words that
+  differ are marked — added words on the candidate's own runs, removed words
+  put back where they were, struck through. A list of every change, formatting
+  and page setup included, goes at the end.
+
+`--mark` picks how changes are marked, because a template that is already full
+of red text would hide red marks:
+
+| `--mark` | Excel | Word |
+|---|---|---|
+| `fill` (default) | shade the cell | highlight the words |
+| `font` | colour the cell's text | colour and underline the words |
+| `border` | box the cell | box the words |
+| `tracked` | — | real tracked changes, to accept or reject in Word |
+| `none` | no marks; the list sheet only | no marks; the list only |
+
+For `fill`, `font` and `border` the colour is the first of a short palette
+that the document does not already use. The baseline and the candidate are
+only ever read; the copy is a new file, and `review` refuses to overwrite
+either input or an existing file (pass `--force` for the latter). The Excel
+copy is rewritten with openpyxl, so charts and other parts openpyxl cannot
+write back may be missing from it — it is for reading, not for shipping.
+
 Other commands:
 
 ```bash
 templategate diff --baseline a.xlsx --candidate b.xlsx   # list every change, no policy
+templategate review --baseline a.xlsx --candidate b.xlsx # copy of b with its changes marked
 templategate snapshot file.docx                           # dump the structural snapshot
 ```
 
@@ -536,6 +576,11 @@ result = templategate.check("baseline.xlsx", "candidate.xlsx", "policy.yaml")
 if not result.passed:
     for v in result.violations:
         print(v.change.location, v.change.attribute, v.message)
+
+# A copy of the candidate with its changes marked (see "review" above).
+copy = templategate.review_copy("baseline.xlsx", "candidate.xlsx",
+                                lang="ja", mark="fill")
+print(copy.path, len(copy.changes))
 ```
 
 ## For AI agents

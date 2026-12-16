@@ -24,6 +24,7 @@ from .api import check, diff_report, snapshot
 from .core.policy import PolicyError, SAMPLE_POLICY_EXCEL, SAMPLE_POLICY_WORD
 from .core.messages import LANGUAGES, Translator, normalise, say
 from .reporters import RENDERERS
+from .review import DEFAULT_MARK, MARKS, review_copy
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -104,6 +105,41 @@ def main(argv: list[str] | None = None) -> int:
                         help="language for the human-readable output "
                              "(default: en, or TEMPLATEGATE_LANG). "
                              "--json output is always English.")
+
+    p_review = sub.add_parser(
+        "review", help="write a copy of the candidate with its changes marked",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Write a review copy: the edited document again, in its own "
+                    "format, with every change marked where it is and listed "
+                    "on a sheet (Excel) or at the end (Word). Neither input is "
+                    "modified.",
+        epilog=("Marks (--mark):\n"
+                "  fill     shade changed cells / highlight changed words (default)\n"
+                "  font     colour the text of changed cells / words\n"
+                "  border   box changed cells / words\n"
+                "  tracked  Word only: real tracked changes to accept or reject\n"
+                "  none     mark nothing in place; the list only\n"
+                "The colour is picked from a short palette, skipping colours the\n"
+                "document already uses.\n"
+                "\n"
+                "Examples:\n"
+                "  templategate review --baseline plan.xlsx --candidate plan.edited.xlsx\n"
+                "      (writes plan.edited_changes.xlsx)\n"
+                "  templategate review --baseline a.docx --candidate b.docx --lang ja"
+                " --mark tracked\n"
+                "      (writes b_修正点.docx)"))
+    p_review.add_argument("--baseline", required=True, metavar="FILE", help=baseline_help)
+    p_review.add_argument("--candidate", required=True, metavar="FILE", help=candidate_help)
+    p_review.add_argument("--output", metavar="FILE",
+                          help="where to write the copy (default: the candidate's "
+                               "name plus _changes, or _修正点 with --lang ja)")
+    p_review.add_argument("--mark", choices=list(MARKS), default=DEFAULT_MARK,
+                          help=f"how changes are marked (default: {DEFAULT_MARK})")
+    p_review.add_argument("--lang", choices=list(LANGUAGES),
+                          help="language of the notes, the change list and the "
+                               "default file name (default: en, or TEMPLATEGATE_LANG)")
+    p_review.add_argument("--force", action="store_true",
+                          help="overwrite the output file if it already exists")
 
     p_snap = sub.add_parser(
         "snapshot", help="dump a document's structural snapshot as JSON",
@@ -229,6 +265,14 @@ def _dispatch(args: argparse.Namespace) -> int:
                     line += f"  [{detail}]"
                 print(line)
         return 2 if degraded else 0
+
+    if args.command == "review":
+        lang = _language(args)
+        result = review_copy(args.baseline, args.candidate, args.output,
+                             lang=lang, mark=args.mark, overwrite=args.force)
+        print(Translator(lang)("cli.review_written", path=result.path,
+                               count=len(result.changes)))
+        return 0
 
     if args.command == "snapshot":
         snap = snapshot(args.file)
