@@ -16,10 +16,12 @@ import zipfile
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.cell.cell import MergedCell
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.styles.numbers import is_date_format
 from openpyxl.utils.cell import column_index_from_string
 from openpyxl.utils.datetime import from_excel
+from openpyxl.worksheet._reader import WorkSheetParser
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -620,7 +622,11 @@ def _cached_scalar(cell, text: str | None, shared: list[str]):
 
 
 def _cached_values(path: Path) -> dict[str, dict[tuple[int, int], object]]:
-    """Cached formula results, read straight from each worksheet part.
+    return _worksheet_values(path)[0]
+
+
+def _worksheet_values(path: Path, workbook=None):
+    """Cached formula results and hidden contents, read straight from each worksheet part.
 
     openpyxl's ``data_only`` load is the only reader in the pipeline that
     trips over whitespace between tags, and it used to be load-or-nothing:
@@ -630,34 +636,66 @@ def _cached_values(path: Path) -> dict[str, dict[tuple[int, int], object]]:
     directly, so the gate no longer needs that load at all and a
     pretty-printed workbook is compared like any other.
 
-    Only formula cells are collected: everything else already has its value
-    from the formula workbook.
+    Merging replaces all but the anchor with empty MergedCell objects.
+    Recover any actual contents in the same pass, preserving the placeholder's
+    formatting and leaving ordinary empty merges alone.
     """
     import xml.etree.ElementTree as ElementTree
 
     grids: dict[str, dict[tuple[int, int], object]] = {}
+    hidden = {}
     with zipfile.ZipFile(path) as zf:
         shared = _shared_strings(zf)
         for name, part in _sheet_parts(zf).items():
             grid: dict[tuple[int, int], object] = {}
+            covered = set()
+            if workbook is not None and name in workbook.sheetnames:
+                ws = workbook[name]
+                if isinstance(ws, Worksheet) and ws.merged_cells.ranges:
+                    covered = {c.coordinate for c in ws._cells.values()
+                               if isinstance(c, MergedCell)}
+            # Decode shared, array and data table formulas just as openpyxl
+            # does. A shared master can be outside the merge on this sheet.
+            masters = {}
+            parser = None
             root = ElementTree.fromstring(zf.read(part))
             for cell in root.iter(_MAIN_NS + "c"):
                 reference = cell.get("r")
-                if not reference or cell.find(_MAIN_NS + "f") is None:
+                formula = cell.find(_MAIN_NS + "f")
+                under_merge = bool(covered) and reference in covered
+                if not reference or (formula is None and not under_merge):
                     continue
                 position = _cell_position(reference)
                 if position is None:
                     continue
+                expression = None
+                if covered and formula is not None:
+                    shared_id = formula.get("si") if formula.get("t") == "shared" else None
+                    if shared_id is not None and formula.text:
+                        masters[shared_id] = cell
+                    if under_merge:
+                        if parser is None:
+                            parser = WorkSheetParser(None, shared)
+                        if shared_id is not None and not formula.text:
+                            if shared_id not in masters:
+                                raise ValueError(f"Missing shared formula master at {reference}")
+                            if shared_id not in parser.shared_formulae:
+                                parser.parse_formula(masters[shared_id])
+                        expression = _formula_of(parser.parse_formula(cell))
                 stored = cell.find(_MAIN_NS + "v")
                 if stored is not None:
-                    grid[position] = _cached_scalar(cell, stored.text, shared)
-                    continue
-                inline = cell.find(_MAIN_NS + "is")
-                grid[position] = (
-                    "".join(node.text or "" for node in inline.iter(_MAIN_NS + "t"))
-                    if inline is not None else None)
+                    value = _cached_scalar(cell, stored.text, shared)
+                else:
+                    inline = cell.find(_MAIN_NS + "is")
+                    value = ("".join(node.text or "" for node in inline.iter(_MAIN_NS + "t"))
+                             if inline is not None else None)
+                if under_merge:
+                    if expression is not None or value is not None:
+                        hidden.setdefault(name, {})[reference] = (value, expression)
+                else:
+                    grid[position] = value
             grids[name] = grid
-    return grids
+    return grids, hidden
 
 
 _CELL_REFERENCE = re.compile(r"^\$?([A-Za-z]{1,3})\$?([1-9][0-9]{0,6})$")
@@ -782,7 +820,7 @@ def _calc_mode(workbook) -> str:
 def take_snapshot(path: str | Path) -> dict:
     path = Path(path)
     wb_formula = load_workbook(path, data_only=False, rich_text=True)
-    cached = _cached_values(path)
+    cached, hidden = _worksheet_values(path, wb_formula)
 
     suppressed = _ignored_errors(path)
     default_font = _default_font(wb_formula)
@@ -795,6 +833,10 @@ def take_snapshot(path: str | Path) -> dict:
                                        default_font=default_font,
                                        epoch=wb_formula.epoch,
                                        displayed_sizes=on_page.get(name))
+
+        for ref, (value, formula) in hidden.get(name, {}).items():
+            cell = sheets[name]["cells"].setdefault(ref, {"format": None})
+            cell.update(value=value, formula=formula)
 
     defined_names = {}
     for name, dn in wb_formula.defined_names.items():

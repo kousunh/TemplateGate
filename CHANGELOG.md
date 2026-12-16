@@ -56,6 +56,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Codex install path in the README is now `~/.agents/skills/`, where
   current Codex looks for user skills.
 
+### Fixed
+
+- Excel: values and formulas stored in the covered cells of a merged range are
+  now compared. They are invisible in Excel but formulas can still refer to
+  them, and losing one — openpyxl drops them on save — went unnoticed.
+
 ## [0.1.3] - 2026-08-06
 
 ### Fixed
