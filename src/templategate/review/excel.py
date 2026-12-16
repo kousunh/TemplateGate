@@ -334,7 +334,7 @@ def _add_summary(ws, baseline, candidate, count, mark, colour, t) -> None:
         # Excel does not fit the height of merged cells by itself, so a file
         # name too long for columns C-E gets the lines it needs.
         wide = sum(2 if east_asian_width(ch) in "WFA" else 1 for ch in value)
-        ws.row_dimensions[row].height = 21 * (1 + wide // 54)
+        ws.row_dimensions[row].height = 21 * (1 + wide // 44)
 
     ws["A7"] = t("review.notice.excel")
     ws.merge_cells("A7:F7")

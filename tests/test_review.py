@@ -144,6 +144,22 @@ def test_file_times_that_say_nothing_are_left_out(word_pair, baseline_time):
     assert [row.cells[1].text for row in rows][:2] == [base.name, cand.name]
 
 
+@pytest.mark.parametrize("older, shown", [
+    ("base", ("2026-11-01 01:50", "2026-11-01 01:10")),
+    ("cand", ("2026-11-01 01:10", "2026-11-01 01:50")),
+])
+def test_file_times_are_left_out_when_summer_time_ends(word_pair, monkeypatch, older, shown):
+    """Local time repeats an hour, so it can contradict the real order."""
+    base, cand = word_pair
+    os.utime(base, (1000 if older == "base" else 3000,) * 2)
+    os.utime(cand, (2000,) * 2)
+    times = {base: shown[0], cand: shown[1], None: "2026-11-02 09:00"}
+    monkeypatch.setattr("templategate.review.common.timestamp",
+                        lambda path=None: times[path])
+    rows = Document(review_copy(base, cand).path).tables[0].rows
+    assert [row.cells[1].text for row in rows][:2] == [base.name, cand.name]
+
+
 def test_excel_list_sheet_shows_the_end_of_a_long_file_name(tmp_path):
     base = _workbook(tmp_path / "a.xlsx", {"A1": 1})
     cand = _workbook(tmp_path / ("見積" * 35 + "B.xlsx"), {"A1": 2})

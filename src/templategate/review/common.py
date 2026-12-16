@@ -75,7 +75,9 @@ def describe_files(baseline: Path, candidate: Path, t) -> tuple[str, str]:
     nothing about the edit, so they are left out.
     """
     before, after = timestamp(baseline), timestamp(candidate)
-    if before >= after:
+    # The shown times are local and can run backwards when summer time ends, so
+    # the real order has to agree with them.
+    if before >= after or baseline.stat().st_mtime >= candidate.stat().st_mtime:
         return baseline.name, candidate.name
     return (t("review.file_modified", name=baseline.name, time=before),
             t("review.file_modified", name=candidate.name, time=after))
