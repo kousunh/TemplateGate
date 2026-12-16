@@ -67,6 +67,20 @@ def timestamp(path: Path | None = None) -> str:
     return moment.strftime("%Y-%m-%d %H:%M")
 
 
+def describe_files(baseline: Path, candidate: Path, t) -> tuple[str, str]:
+    """Both file names, with the time each was modified when that says something.
+
+    Copying, downloading or checking out resets the times, often leaving both
+    files with the same one or the original with the later one. Such times say
+    nothing about the edit, so they are left out.
+    """
+    before, after = timestamp(baseline), timestamp(candidate)
+    if before >= after:
+        return baseline.name, candidate.name
+    return (t("review.file_modified", name=baseline.name, time=before),
+            t("review.file_modified", name=candidate.name, time=after))
+
+
 def save_atomically(path: Path, save: Callable[[str], None], *,
                     overwrite: bool = False) -> None:
     """Write through a temporary file, so a failed save leaves nothing half-done."""

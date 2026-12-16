@@ -503,22 +503,17 @@ def _add_list(doc, baseline: Path, candidate: Path, changes, mark, t) -> None:
 
     _plain_run(doc.add_paragraph(), t("review.title"), font, bold=True, size=16)
 
-    summary = _table(doc, width, (20, 48, 32))
-    for label, value, time in (
-            ("review.label.baseline", baseline.name,
-             t("review.modified", time=common.timestamp(baseline))),
-            ("review.label.candidate", candidate.name,
-             t("review.modified", time=common.timestamp(candidate))),
-            ("review.label.count", t("review.count_value", count=len(changes)),
-             t("review.compared", time=common.timestamp())),
-            ("review.label.mark_word", t(f"review.legend.word.{mark}"), None)):
+    before, after = common.describe_files(baseline, candidate, t)
+    summary = _table(doc, width * 4 // 5, (24, 76))
+    for label, value in (
+            ("review.label.baseline", before),
+            ("review.label.candidate", after),
+            ("review.label.count", t("review.count_value", count=len(changes))),
+            ("review.label.compared", common.timestamp()),
+            ("review.label.mark_word", t(f"review.legend.word.{mark}"))):
         cells = summary.add_row().cells
         _shade(cells[0])
         _plain_run(cells[0].paragraphs[0], t(label), font, bold=True)
-        if time:
-            _plain_run(cells[2].paragraphs[0], time, font)
-        else:
-            cells[1].merge(cells[2])
         _plain_run(cells[1].paragraphs[0], value, font)
     _plain_run(doc.add_paragraph(), t("review.notice.word"), font, grey=True)
 

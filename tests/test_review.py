@@ -128,9 +128,20 @@ def test_word_review_states_when_each_file_was_modified(word_pair):
     os.utime(cand, (_when("2024-03-06 18:30"),) * 2)
     result = review_copy(base, cand, lang="ja")
     rows = [[c.text for c in row.cells] for row in Document(result.path).tables[0].rows]
-    assert rows[0] == ["変更前", base.name, "更新日時: 2024-03-05 09:07"]
-    assert rows[1] == ["変更後", cand.name, "更新日時: 2024-03-06 18:30"]
-    assert rows[2][2].startswith("比較した日時: ")
+    assert rows[0] == ["変更前", f"{base.name}（2024-03-05 09:07 更新）"]
+    assert rows[1] == ["変更後", f"{cand.name}（2024-03-06 18:30 更新）"]
+    assert rows[3][0] == "比較した日時"
+    assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d", rows[3][1])
+
+
+@pytest.mark.parametrize("baseline_time", ["2024-03-06 18:30", "2024-03-07 08:00"])
+def test_file_times_that_say_nothing_are_left_out(word_pair, baseline_time):
+    """Same time, or the original "newer": the files were copied, not edited."""
+    base, cand = word_pair
+    os.utime(base, (_when(baseline_time),) * 2)
+    os.utime(cand, (_when("2024-03-06 18:30"),) * 2)
+    rows = Document(review_copy(base, cand).path).tables[0].rows
+    assert [row.cells[1].text for row in rows][:2] == [base.name, cand.name]
 
 
 def test_excel_list_sheet_shows_the_end_of_a_long_file_name(tmp_path):
@@ -199,26 +210,27 @@ def test_excel_list_sheet_layout_is_fixed(tmp_path, lang, font, mark):
 
         sample = mark != "none"
         assert {str(r) for r in ws.merged_cells.ranges} == {
-            "A1:F1", "A2:B2", "A3:B3", "A4:B4", "A5:B5", "A6:F6",
-            "C2:E2", "C3:E3", "C4:E4", "D5:F5" if sample else "C5:F5"}
-        assert (ws["C2"].value, ws["C2"].data_type) == (base.name, "s")
-        assert ws["C3"].value == cand.name
+            "A1:F1", "A2:B2", "A3:B3", "A4:B4", "A5:B5", "A6:B6", "A7:F7",
+            "C2:E2", "C3:E3", "C4:E4", "C5:E5", "D6:E6" if sample else "C6:E6"}
+        assert ws["C2"].data_type == "s"
+        assert ws["C2"].value.startswith(base.name)
+        assert ws["C3"].value.startswith(cand.name)
         assert ws["C4"].value == (f"{count} 件" if lang == "ja" else f"{count}")
-        assert ws["F2"].value.endswith(": 2024-03-05 09:07")
-        assert ws["F3"].value.endswith(": 2024-03-06 18:30")
-        assert re.search(r": \d{4}-\d\d-\d\d \d\d:\d\d$", ws["F4"].value)
-        assert ws["A8"].value == "No." and ws.freeze_panes == "A9"
+        assert "2024-03-05 09:07" in ws["C2"].value
+        assert "2024-03-06 18:30" in ws["C3"].value
+        assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d", ws["C5"].value)
+        assert ws["A9"].value == "No." and ws.freeze_panes == "A10"
         assert not ws.sheet_view.showGridLines
         assert {c.font.name for row in ws.iter_rows() for c in row
                 if c.value is not None} == {font}
         # Only the sample cell carries the mark, not the words beside it.
         if mark == "fill":
-            assert ws["C5"].fill.fgColor.rgb.endswith(result.colour)
-            assert ws["D5"].fill.patternType is None
+            assert ws["C6"].fill.fgColor.rgb.endswith(result.colour)
+            assert ws["D6"].fill.patternType is None
         elif mark == "font":
-            assert ws["C5"].font.color.rgb.endswith(result.colour)
+            assert ws["C6"].font.color.rgb.endswith(result.colour)
         elif mark == "border":
-            assert ws["C5"].border.top.color.rgb.endswith(result.colour)
+            assert ws["C6"].border.top.color.rgb.endswith(result.colour)
 
 
 def test_excel_fill_skips_a_colour_the_workbook_already_uses(tmp_path):

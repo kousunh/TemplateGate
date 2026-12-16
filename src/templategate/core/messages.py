@@ -250,8 +250,8 @@ CATALOG: dict[str, dict[str, str]] = {
         "review.label.mark": "Mark",
         "review.label.mark_word": "Marks",
         "review.count_value": "{count}",
-        "review.modified": "Last modified: {time}",
-        "review.compared": "Compared: {time}",
+        "review.label.compared": "Compared",
+        "review.file_modified": "{name} (modified {time})",
         "review.legend.sample": "Sample",
         "review.no_changes": "No changes were found.",
         "review.notice.excel": ("This copy is for review only. The edited file "
@@ -524,8 +524,8 @@ CATALOG: dict[str, dict[str, str]] = {
         "review.label.mark": "印の見本",
         "review.label.mark_word": "印の付け方",
         "review.count_value": "{count} 件",
-        "review.modified": "更新日時: {time}",
-        "review.compared": "比較した日時: {time}",
+        "review.label.compared": "比較した日時",
+        "review.file_modified": "{name}（{time} 更新）",
         "review.legend.sample": "見本",
         "review.no_changes": "変更はありません。",
         "review.notice.excel": ("このファイルは確認用の写しです。変更後のファイル"

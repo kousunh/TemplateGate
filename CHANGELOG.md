@@ -25,8 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   colours chosen from those the document does not already use; `tracked`
   writes real Word tracked changes. `--lang ja` gives Japanese notes, list
   and file name (`_修正点` instead of `_changes`). Inputs are never modified.
-  The list states when each file was last modified and when the two were
-  compared, and always has the same layout.
+  The list states when the two files were compared and, when the file times
+  tell them apart, when each was last modified. Its layout is always the same.
 - Legacy Excel 97-2003 workbooks (`.xls`, BIFF8) can now be checked, diffed
   and snapshotted wherever `.xlsx` can, with the same policies and reports.
   Install the optional reader with `pip install 'templategate[xls]'`; without
