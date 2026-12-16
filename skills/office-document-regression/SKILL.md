@@ -1,7 +1,7 @@
 ---
 name: office-document-regression
 description: >-
-  Edits an existing Excel (.xlsx/.xlsm) or Word (.docx) file on a copy and
+  Edits an existing Excel (.xlsx/.xlsm/.xls) or Word (.docx) file on a copy and
   verifies it with the TemplateGate policy check before delivering it, so
   formulas, formatting, charts and every other part outside the allowed edit
   stay intact. Use for any request to modify, update, fill in or correct an
@@ -11,8 +11,8 @@ description: >-
   — or when a `*.policy.yaml` or `templategate` is mentioned. Not needed when creating a brand-new document from scratch.
 license: MIT
 compatibility: >-
-  Requires the templategate CLI (Python 3.10+, `pip install templategate`)
-  and a shell to run it.
+  Requires the templategate CLI (Python 3.10+, `pip install templategate`,
+  or `templategate[xls]` for .xls files) and a shell to run it.
 ---
 
 # Office document regression check (TemplateGate)
@@ -51,7 +51,10 @@ Copy this checklist and tick it off as you go:
    repository). It defines what you may change (`allow`) and what must never
    change (`protect`, `structural`). If no policy exists, ask the user for
    one or propose a draft **for the user to review** — see the hard rules.
-3. **Make your edits on the candidate copy.**
+3. **Make your edits on the candidate copy.** An `.xls` (Excel 97-2003)
+   file must come back as `.xls`: openpyxl cannot write that format, so edit
+   it in Excel or LibreOffice instead of saving an `.xlsx` copy — the gate
+   reports a format change as a violation.
 4. **Run the check:**
 
    ```bash

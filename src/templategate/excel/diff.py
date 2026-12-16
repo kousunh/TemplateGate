@@ -107,6 +107,7 @@ def _rename_detail(plain: str, renamed: str, pair: tuple[str, float] | None):
 def diff_snapshots(base: dict, cand: dict) -> list[Change]:
     changes: list[Change] = []
 
+    legacy = base.get("format") == cand.get("format") == "xls"
     base_sheets, cand_sheets = base["sheets"], cand["sheets"]
     removed = sorted(base_sheets.keys() - cand_sheets.keys())
     added = sorted(cand_sheets.keys() - base_sheets.keys())
@@ -130,7 +131,7 @@ def diff_snapshots(base: dict, cand: dict) -> list[Change]:
     font_defaults = (dict(base.get("settings", ())), dict(cand.get("settings", ())))
     for name in sorted(base_sheets.keys() & cand_sheets.keys()):
         changes.extend(_diff_sheet(name, base_sheets[name], cand_sheets[name],
-                                   font_defaults=font_defaults))
+                                   legacy=legacy, font_defaults=font_defaults))
 
     # A renamed sheet keeps being compared cell by cell, reported under its
     # baseline name so that policy selectors written against the template
@@ -142,7 +143,7 @@ def diff_snapshots(base: dict, cand: dict) -> list[Change]:
         changes.extend(_diff_sheet(old_name, base_sheets[old_name],
                                    cand_sheets[new_name],
                                    include_structure=_is_rename((new_name, score)),
-                                   font_defaults=font_defaults))
+                                   legacy=legacy, font_defaults=font_defaults))
 
     for name in base.get("defined_names", {}).keys() | cand.get("defined_names", {}).keys():
         old = base.get("defined_names", {}).get(name)
@@ -285,7 +286,7 @@ def _resolve_inherited_fonts(delta: dict, defaults: tuple[dict, dict]) -> None:
 
 
 def _diff_sheet(name: str, b: dict, c: dict, *,
-                include_structure: bool = True,
+                legacy: bool = False, include_structure: bool = True,
                 font_defaults: tuple[dict, dict] = ({}, {})) -> list[Change]:
     changes: list[Change] = []
     sheet = quote_sheet(name)
@@ -307,7 +308,9 @@ def _diff_sheet(name: str, b: dict, c: dict, *,
         old = b["cells"].get(coord, _DEFAULT_CELL)
         new = c["cells"].get(coord, _DEFAULT_CELL)
         loc = f"{sheet}!{coord}"
-        if old["value"] != new["value"]:
+        # Python equates True with 1 and False with 0.
+        if old["value"] != new["value"] or (
+                legacy and isinstance(old["value"], bool) != isinstance(new["value"], bool)):
             changes.append(Change(loc, ATTR_VALUE, old=old["value"], new=new["value"]))
         if old["formula"] != new["formula"]:
             said = ""

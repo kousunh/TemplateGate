@@ -8,7 +8,9 @@ from .core.evaluator import evaluate
 from .core.model import Change, CheckResult, SEVERITY_ERROR
 from .core.policy import MODE_PAGE_EXTENSION, MODE_REVIEW_ONLY, Policy, load_policy
 
-EXCEL_SUFFIXES = (".xlsx", ".xlsm")
+EXCEL_SUFFIXES = (".xlsx", ".xlsm", ".xls")
+# Excel 97-2003 binary workbooks, read with xlrd instead of openpyxl.
+LEGACY_EXCEL_SUFFIXES = (".xls",)
 WORD_SUFFIXES = (".docx",)
 
 
@@ -22,7 +24,7 @@ def detect_target(path: str | Path) -> str:
         return "excel"
     if suffix in WORD_SUFFIXES:
         return "word"
-    raise ValueError(f"unsupported file type: {path} (expected .xlsx/.xlsm/.docx)")
+    raise ValueError(f"unsupported file type: {path} (expected .xlsx/.xlsm/.xls/.docx)")
 
 
 def snapshot(path: str | Path) -> dict:
@@ -35,6 +37,20 @@ def snapshot(path: str | Path) -> dict:
     problem = package_problem(path)
     if problem is not None:
         raise DocumentError(f"cannot read {path}: {problem}")
+    if target == "excel" and Path(path).suffix.lower() in LEGACY_EXCEL_SUFFIXES:
+        # The binary format has no zip container to fall back on, so there is
+        # no degraded read: it either opens or it is a DocumentError.
+        from .excel.legacy import take_snapshot as take_legacy_snapshot
+
+        try:
+            return take_legacy_snapshot(path)
+        except DocumentError:
+            raise
+        except Exception as exc:
+            # Same rule as below: never a traceback.  The type travels into
+            # the message so a bug still reads as a bug.
+            raise DocumentError(
+                f"cannot read {path}: {type(exc).__name__}: {exc}") from exc
     if target == "excel":
         from .excel.snapshot import take_snapshot
     else:
