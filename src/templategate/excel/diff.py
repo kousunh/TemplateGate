@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from openpyxl.utils import get_column_letter
+from itertools import groupby
+
+from openpyxl.utils import get_column_letter, range_boundaries
+from openpyxl.utils.cell import coordinate_to_tuple
 
 from ..core.model import (
     ATTR_CONDITIONAL_FORMATTING,
@@ -285,6 +288,158 @@ def _resolve_inherited_fonts(delta: dict, defaults: tuple[dict, dict]) -> None:
             del delta[field]
 
 
+def _content_key(cell):
+    formula = cell["formula"]
+    value = formula if formula is not None else cell["value"]
+    if value is None or value == "":
+        return None
+    return (formula is not None, type(value), value)
+
+
+def _unique_content(cells):
+    """Index unique nonempty values or formulas. Repeated labels cannot prove a move."""
+    index, rows = {}, set()
+    for coord, cell in cells.items():
+        key = _content_key(cell)
+        if key is None:
+            continue
+        pos = coordinate_to_tuple(coord)
+        rows.add(pos[0])
+        index[key] = None if key in index else pos
+    return index, rows
+
+
+def _row_shifts(old, new, rows, new_rows):
+    """Follow runs of whole rows, ignoring blank separators and repeated values.
+
+    Distinct identifying cells may be far apart, e.g. a label in A and a
+    formula in F. A run needs two such witnesses per row on at least two
+    rows. A sparse final row may lose a witness under a stale merge.
+    """
+    offsets, strong = {}, set()
+    for key, src in old.items():
+        dst = new.get(key)
+        if not src or not dst:
+            continue
+        row, col = src
+        dr = dst[0] - row if dst[1] == col else 0
+        if row not in offsets:
+            offsets[row] = dr
+        elif offsets[row] != dr:
+            offsets[row] = 0
+        elif dr:
+            strong.add(row)
+
+    result = {}
+    last = max(rows)
+    for delta, group in groupby(sorted(rows), key=offsets.get):
+        if not delta:
+            continue
+        run = list(group)
+        # A short rewrite inside a table is ambiguous. An insertion near
+        # the bottom also extends the populated area, giving extra evidence.
+        if len(run) < 3 or (len(run) == 3 and run[-1] + delta <= last):
+            continue
+        if sum(r in strong for r in run) < 2:
+            continue
+        if not any(r not in new_rows or r + delta not in rows for r in run):
+            continue
+        result.update((r, (delta, 0)) for r in run if r in strong or len(run) >= 4)
+    return result
+
+
+def _supported_shift(moves, row, col, shift):
+    """Require a run of five lines and evidence in both dimensions near the anchor."""
+    rows, cols = set(), set()
+    for r in range(row - 4, row + 5):
+        for c in range(col - 4, col + 5):
+            if moves.get((r, c)) == shift:
+                rows.add(r)
+                cols.add(c)
+    if len(rows) < 2 or len(cols) < 2:
+        return False
+    lines = rows if shift[0] else cols
+    return any(all(start + i in lines for i in range(5)) for start in lines)
+
+
+def _stale_merges(sheet, base, cand):
+    """Find blocks whose contents moved while their merge definitions stayed put.
+
+    Track individual cells because reloading an overlapping stale merge can
+    discard some of a moved row. A fixed neighbourhood bounds the work per
+    merge, even with many duplicate rows.
+    """
+    before, after = set(base["merges"]), set(cand["merges"])
+    common = before & after
+    if not common or base["cells"] == cand["cells"]:
+        return
+    old, rows = _unique_content(base["cells"])
+    new, new_rows = _unique_content(cand["cells"])
+    moves = {}
+    for key, src in old.items():
+        dst = new.get(key)
+        if src and dst and src != dst:
+            r, c = src
+            y, x = dst
+            moves[r, c] = (y - r, x - c)
+    if not moves:
+        return
+    # A permutation within the same populated rows is not evidence that
+    # merges should have followed the data (for example, sorting a table).
+    permutation = rows == new_rows and (
+        {r for r, c in moves} == {r + dr for (r, c), (dr, dc) in moves.items()})
+    whole_rows = _row_shifts(old, new, rows, new_rows) if rows != new_rows else {}
+    reported = set()
+    for source in sorted(common):
+        col, row, right, bottom = range_boundaries(source)
+        shift = moves.get((row, col))
+        whole = whole_rows.get(row)
+        if whole and shift is None:
+            # The label need not be unique when the rest of its row moved.
+            letter = get_column_letter(col)
+            key = _content_key(base["cells"].get(f"{letter}{row}", _DEFAULT_CELL))
+            dest = cand["cells"].get(f"{letter}{row + whole[0]}", _DEFAULT_CELL)
+            if key is not None and key == _content_key(dest):
+                shift = whole
+        if shift is None:
+            # Inserting a column/row can push the anchor under its own
+            # merge. Infer this only from matching neighbours on both sides.
+            addr = f"{get_column_letter(col)}{row}"
+            cell = base["cells"].get(addr, _DEFAULT_CELL)
+            key = _content_key(cell)
+            if old.get(key) != (row, col) or key in new:
+                continue
+            down = moves.get((row + 1, col))
+            across = moves.get((row, col + 1))
+            if (down and down == moves.get((row - 1, col))
+                    and down[0] == 0 and 0 < down[1] <= right - col):
+                shift = down
+            elif (across and across == moves.get((row, col - 1))
+                  and across[1] == 0 and 0 < across[0] <= bottom - row):
+                shift = across
+        if not shift or (permutation and shift[0] and not shift[1]):
+            continue
+        if shift != whole and not _supported_shift(moves, row, col, shift):
+            continue
+        dr, dc = shift
+        if not (1 <= row + dr <= bottom + dr <= 1048576
+                and 1 <= col + dc <= right + dc <= 16384):
+            continue
+        # Moving a merge leaves its former interior empty at the destination.
+        # Consecutive numbers edited in place may otherwise look like a shift.
+        inner = f"{get_column_letter(right + dc)}{bottom + dr}"
+        inside = cand["cells"].get(inner, _DEFAULT_CELL)
+        if inside["value"] is not None or inside["formula"] is not None:
+            continue
+        target = (f"{get_column_letter(col + dc)}{row + dr}:"
+                  f"{get_column_letter(right + dc)}{bottom + dr}")
+        if target in before or target in after or target in reported:
+            continue
+        reported.add(target)
+        yield Change(f"{sheet}!{target}", ATTR_MERGE, old=source, new=None,
+                     detail=message("detail.stale_merge", source=source))
+
+
 def _diff_sheet(name: str, b: dict, c: dict, *,
                 legacy: bool = False, include_structure: bool = True,
                 font_defaults: tuple[dict, dict] = ({}, {})) -> list[Change]:
@@ -338,6 +493,7 @@ def _diff_sheet(name: str, b: dict, c: dict, *,
             changes.append(Change(loc, ATTR_FORMAT, old=old_fields, new=new_fields,
                                   detail=describe_delta(delta, "detail.cell_format")))
 
+    changes.extend(_stale_merges(sheet, b, c))
     for merged in sorted(set(b["merges"]) - set(c["merges"])):
         changes.append(Change(f"{sheet}!{merged}", ATTR_MERGE,
                               old="merged", new=None,
