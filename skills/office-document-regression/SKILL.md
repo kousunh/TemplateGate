@@ -102,12 +102,16 @@ instead:
 Do not try to repair a dropped part by editing the candidate further, and do
 not re-save it — the second save loses more than the first.
 
-**A different editor on each side.** Cells or parts you never touched differ
-because the baseline was last saved by real Excel or Word and you edited with
-a library, or the other way round. That is expected, not damage, and the fix
-is the user's (widen the policy on computed ranges, or re-baseline). Read
+**A different editor on each side.** Two differences are expected when the
+baseline was last saved by real Excel or Word and you edited with a library,
+or the other way round: computed cell values and chart caches you never
+touched, and the style and settings parts real Word rewrites the first time
+it saves a library-made document. The fix is the user's (widen the policy on
+computed ranges, or re-baseline). Read
 [references/mixed-editors.md](references/mixed-editors.md) before reporting
-it. Do not change the policy yourself.
+it. Do not change the policy yourself. A drawing, chart or other part that
+disappeared because a library saved the file is not this case: it is damage,
+covered by your tool's ceiling above.
 
 ## The retry loop
 
