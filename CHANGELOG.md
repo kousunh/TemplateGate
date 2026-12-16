@@ -55,6 +55,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when a check fails; the hard rules stay in `SKILL.md`.
 - The Codex install path in the README is now `~/.agents/skills/`, where
   current Codex looks for user skills.
+- `check` warns when an `allow` rule without `attributes` is the only reason a
+  change other than `value` or `text` was allowed, such as merged cells being
+  split. The warning names the rule, the attributes and how many changes it
+  let through. The verdict and exit code are unchanged; write
+  `attributes: ["*"]` to allow everything without the warning.
 
 ### Fixed
 

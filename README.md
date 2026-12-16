@@ -149,6 +149,12 @@ semantic:
   mode: "off"                     # off | review | gate
 ```
 
+Write `attributes` on every `allow` rule. A rule without it allows **every**
+kind of change to what it selects — unmerged cells, new formats and replaced
+formulas as well as values. If that lets through anything other than a
+`value` or `text` change, the check still passes, but the report warns you
+and names the rule. If you do mean everything, write `attributes: ["*"]`.
+
 Every structural category is `strict` unless you say otherwise — deleting the
 line does not turn it off. Set one to `ignore` to opt out.
 

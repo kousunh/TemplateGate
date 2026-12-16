@@ -67,11 +67,14 @@ def _check_known(word: str, known, *, what: str, context: str = "") -> None:
 class Rule:
     selector: str = "*"
     attributes: list[str] = field(default_factory=lambda: ["*"])
+    # Both "nobody said" and an explicit "*" match everything, but only the
+    # first can be an oversight, so the report needs to tell them apart.
+    attributes_omitted: bool = False
 
     @classmethod
     def from_obj(cls, obj, *, context: str) -> "Rule":
         if isinstance(obj, str):
-            return cls(selector=obj)
+            return cls(selector=obj, attributes_omitted=True)
         if not isinstance(obj, dict):
             raise PolicyError(message("policy.rule_shape", context=context))
         for key in obj:
@@ -85,7 +88,8 @@ class Rule:
             if attribute == "*":
                 continue
             _check_known(attribute, ALL_ATTRIBUTES, what="attribute", context=context)
-        return cls(selector=str(obj.get("selector", "*")), attributes=attrs)
+        return cls(selector=str(obj.get("selector", "*")), attributes=attrs,
+                   attributes_omitted="attributes" not in obj)
 
 
 @dataclass

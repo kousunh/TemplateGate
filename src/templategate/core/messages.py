@@ -131,6 +131,14 @@ CATALOG: dict[str, dict[str, str]] = {
             "the document has {available} {kind}s, so {kind}{wanted} does not "
             "exist",
 
+        # --- allow rules without attributes ---
+        "breadth.allow_rule":
+            "allow rule {number} selector {selector!r} has no attributes, so "
+            "it allows every kind of change, and it let these through: "
+            "{counts}. Name the attributes you mean, e.g. attributes: "
+            "[{content}], or write attributes: [\"*\"] to keep allowing all "
+            "of them",
+
         # --- change details ---
         "detail.formula_hardcoded":
             "formula replaced by a hardcoded value ({old} -> {new})",
@@ -395,6 +403,14 @@ CATALOG: dict[str, dict[str, str]] = {
         "liveness.no_indexed.many":
             "この文書に {kind} は{available}つしかないため、{kind}{wanted} は"
             "存在しません",
+
+        # --- allow rules without attributes ---
+        "breadth.allow_rule":
+            "allow ルール {number} 番のセレクタ {selector!r} には attributes の"
+            "指定がないため、あらゆる種類の変更が許可されます。このルールで"
+            "許可された変更: {counts}。許可したい属性だけを attributes: "
+            "[{content}] のように書いてください。すべて許可する場合は "
+            "attributes: [\"*\"] と明記してください",
 
         # --- change details ---
         "detail.formula_hardcoded":

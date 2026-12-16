@@ -63,7 +63,8 @@ Copy this checklist and tick it off as you go:
    ```
 
 5. **Act on the exit code:**
-   - `0` (PASS): report the allowed changes to the user and deliver the
+   - `0` (PASS): report the allowed changes and any `warnings` to the user
+     (a warning can mean the policy allowed more than was intended), then deliver the
      candidate file.
    - `1` (FAIL): read `violations[]` in the JSON. Each entry has
      `change.location` (e.g. `Sheet1!D8`), `change.attribute` (e.g.

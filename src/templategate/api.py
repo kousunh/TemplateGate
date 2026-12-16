@@ -163,9 +163,11 @@ def check(
                               align=policy.mode == MODE_PAGE_EXTENSION)
     allowed, violations = evaluate(changes, policy)
 
+    from .core.evaluator import breadth_warnings
     from .core.liveness import policy_warnings
 
-    warnings = policy_warnings(policy, base_snap)
+    warnings = (policy_warnings(policy, base_snap)
+                + breadth_warnings(allowed, policy, target))
 
     degraded = {
         role: snap["degraded"]
