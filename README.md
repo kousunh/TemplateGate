@@ -545,22 +545,33 @@ that teaches an agent the safe workflow: edit a copy, run
 `templategate check`, interpret the JSON report, and **never** edit the
 policy to make a failing check pass.
 
-It uses the open Agent Skills format (`SKILL.md`), supported natively by
-Claude Code, Codex, ChatGPT / ChatGPT Work and a growing list of other
-agents (Gemini CLI, Cursor, GitHub Copilot, ...). Installing it is copying
-one directory; after that it triggers by itself whenever the agent is asked
-to edit an Office document — the frontmatter `description` is the trigger,
-no prompt or `AGENTS.md` wiring needed.
+It uses the open [Agent Skills](https://agentskills.io/specification) format
+(`SKILL.md`, with detail in `references/` that the agent reads only when a
+check fails), supported natively by Claude Code, Codex, ChatGPT / ChatGPT
+Work and a growing list of other agents (Gemini CLI, Cursor, GitHub
+Copilot, ...). Once installed it triggers by itself whenever the agent is
+asked to edit an Office document — the frontmatter `description` is the
+trigger, no prompt or `AGENTS.md` wiring needed. The skill runs the
+`templategate` CLI, so install the package too.
 
-- **Claude Code** — `.claude/skills/` in the project, or `~/.claude/skills/`
-  for every project:
+- **Claude Code** — this repository is also a plugin marketplace. Add it and
+  install the plugin:
+
+  ```text
+  /plugin marketplace add kousunh/TemplateGate
+  /plugin install templategate@templategate
+  ```
+
+  Updates arrive with `/plugin marketplace update templategate`. To vendor
+  the skill instead, copy the directory into `.claude/skills/` in the
+  project, or `~/.claude/skills/` for every project:
 
   ```bash
   cp -r skills/office-document-regression .claude/skills/
   ```
 
 - **Codex** — `.agents/skills/` in the repository (auto-discovered from the
-  working directory up to the repo root), or `~/.codex/skills/` for every
+  working directory up to the repo root), or `~/.agents/skills/` for every
   project:
 
   ```bash
@@ -570,8 +581,16 @@ no prompt or `AGENTS.md` wiring needed.
 - **ChatGPT / ChatGPT Work** — add the skill folder through the Skills
   feature; a workspace admin can share it with the whole team.
 
-- **Other agents** — most read either `.agents/skills/` or their own
-  equivalent of the same directory; check the tool's skills documentation.
+- **Any other skills-capable agent** — the [`skills`](https://github.com/vercel-labs/skills)
+  CLI reads this repository's marketplace file and copies the skill into the
+  agent's own skills directory (`-g` for every project, `-a <agent>` to pick
+  the agent):
+
+  ```bash
+  npx skills add kousunh/TemplateGate
+  ```
+
+  Or copy the directory to wherever the agent's skills documentation says.
 
 The strongest deployment is committing the skill into the *document*
 repository itself, next to the baseline and the policy:
