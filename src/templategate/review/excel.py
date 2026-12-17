@@ -44,6 +44,9 @@ _CELL_ATTRIBUTES = (ATTR_VALUE, ATTR_FORMULA, ATTR_FORMAT, ATTR_MERGE)
 FILL_COLOURS = ("FFC7CE", "FFEB9C", "C6EFCE", "BDD7EE", "E4DFEC", "F8CBAD")
 # Strong colours for text and borders, red first for the same reason.
 LINE_COLOURS = ("FF0000", "0070C0", "7030A0", "00B050", "FF00FF", "C65911")
+# First choice for cells that only recalculated, whose mark must not compete
+# with the edits.
+_CALM = {"fill": "BDD7EE", "font": "0070C0", "border": "0070C0"}
 
 # Cells whose marks cost more than they tell: past this many in one range
 # (a merge across a whole block, say) only the top-left cell is marked.
@@ -55,7 +58,10 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
     keep_vba = candidate.suffix.lower() == ".xlsm"
     wb = load_workbook(candidate, keep_vba=keep_vba, rich_text=True)
 
-    colour = _pick_colour(wb, mark)
+    # Edits first: one changed quantity can move dozens of totals, and in
+    # sheet order those bury the cell somebody actually touched.
+    changes = sorted(changes, key=lambda change: change.recalculated)
+    colour, quiet = _pick_colours(wb, mark)
     sheets = {normalize(ws.title): ws for ws in wb.worksheets}
     renamed = _renames(changes)
     per_cell: dict[tuple[str, str], list[Change]] = defaultdict(list)
@@ -76,10 +82,11 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
 
     for (title, coord), cell_changes in per_cell.items():
         cell = wb[title][coord]
-        _mark(cell, mark, colour)
+        recalculated = all(change.recalculated for change in cell_changes)
+        _mark(cell, mark, quiet if recalculated else colour)
         _annotate(cell, cell_changes, t)
 
-    _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t)
+    _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, quiet, t)
     common.save_atomically(output, wb.save, overwrite=overwrite)
     return colour
 
@@ -165,7 +172,8 @@ def _rgb(colour) -> str | None:
     return value[-6:].upper() if isinstance(value, str) else None
 
 
-def _pick_colour(wb, mark: str) -> str | None:
+def _pick_colours(wb, mark: str) -> tuple[str | None, str | None]:
+    """The colour for edits, and a calmer one for recalculated results."""
     if mark == "fill":
         palette, used = FILL_COLOURS, _used(wb, lambda c: (
             _rgb(c.fill.fgColor) if c.fill is not None and c.fill.fill_type else None,))
@@ -178,8 +186,11 @@ def _pick_colour(wb, mark: str) -> str | None:
                                           c.border.top, c.border.bottom)
             if c.border is not None and side is not None and side.style))
     else:
-        return None
-    return common.first_unused(palette, used)
+        return None, None
+    colour = common.first_unused(palette, used)
+    # Blue reads as information next to the warning tones edits get.
+    calm = [c for c in (_CALM[mark], *palette) if c != colour]
+    return colour, common.first_unused(calm, used)
 
 
 def _used(wb, colours_of) -> set[str]:
@@ -205,7 +216,8 @@ def _mark(cell, mark: str, colour: str | None) -> None:
 
 
 def _annotate(cell, changes: list[Change], t: Translator) -> None:
-    lines = [t("review.note.title")]
+    recalculated = all(change.recalculated for change in changes)
+    lines = [t("review.recalculated.note" if recalculated else "review.note.title")]
     for change in changes:
         row = common.describe(change, t)
         if row.before or row.after:
@@ -240,7 +252,8 @@ def _unique_title(wb, title: str) -> str:
     return candidate
 
 
-def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t):
+def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, quiet, t):
+    """The list, edits first; ``changes`` arrives in that order."""
     ws = wb.create_sheet(_unique_title(wb, t("review.sheet_name")), 0)
     for other in wb.worksheets:
         other.sheet_view.tabSelected = False
@@ -248,7 +261,12 @@ def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t):
     wb.active = 0
 
     ws.sheet_view.showGridLines = False
-    _add_summary(ws, baseline, candidate, len(changes), mark, colour, t)
+    edited = sum(not change.recalculated for change in changes)
+    recalculated = len(changes) - edited
+    count = (t("review.count_split", edited=edited, recalculated=recalculated,
+               count=len(changes)) if recalculated
+             else t("review.count_value", count=len(changes)))
+    _add_summary(ws, baseline, candidate, count, mark, colour, t)
 
     font = common.LIST_FONTS[t.lang]
     header_row = 9
@@ -266,6 +284,10 @@ def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t):
 
     for number, change in enumerate(changes, 1):
         row = header_row + number
+        if change.recalculated:
+            if number == edited + 1:
+                _add_band(ws, row, mark, quiet, font, t)
+            row += 1
         described = common.describe(change, t)
         values = (number, change.location, described.kind, described.before,
                   described.after, described.note)
@@ -290,6 +312,24 @@ def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, t):
     ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
 
 
+def _add_band(ws, row, mark, quiet, font, t) -> None:
+    """The line that opens the recalculated half, and doubles as its legend."""
+    ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=6)
+    for col in range(1, 7):
+        cell = ws.cell(row=row, column=col)
+        cell.border = _GRID
+        if mark == "none":
+            cell.fill = _HEADER_FILL
+    band = ws.cell(row=row, column=1)
+    band.value = t("review.recalculated.band" if mark == "none"
+                   else "review.recalculated.band_marked")
+    band.font = Font(name=font, size=11, bold=True)
+    band.alignment = Alignment(vertical="center", wrap_text=True)
+    for col in range(1, 7):
+        _mark(ws.cell(row=row, column=col), mark, quiet)
+    ws.row_dimensions[row].height = 36
+
+
 def _add_summary(ws, baseline, candidate, count, mark, colour, t) -> None:
     """The block above the list: title, a small label/value table, a notice.
 
@@ -306,7 +346,7 @@ def _add_summary(ws, baseline, candidate, count, mark, colour, t) -> None:
     before, after = common.describe_files(baseline, candidate, t)
     rows = (("review.label.baseline", before),
             ("review.label.candidate", after),
-            ("review.label.count", t("review.count_value", count=count)),
+            ("review.label.count", count),
             ("review.label.compared", common.timestamp()),
             ("review.label.mark", t(f"review.legend.{mark}")))
     for row, (label, value) in enumerate(rows, 2):

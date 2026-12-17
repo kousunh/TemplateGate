@@ -118,6 +118,70 @@ def test_excel_review_list_sheet_comes_first_with_links(excel_pair):
     assert formula_cell.data_type == "s"
 
 
+def _with_cached_results(path: Path, formulas: dict, results: dict) -> Path:
+    """openpyxl writes formulas without answers; put Excel's answers in."""
+    import zipfile
+    parts = {}
+    with zipfile.ZipFile(path) as source:
+        for name in source.namelist():
+            parts[name] = source.read(name)
+    sheet = parts["xl/worksheets/sheet1.xml"].decode("utf-8")
+    for coord, formula in formulas.items():
+        sheet, done = re.subn(
+            rf'(<c r="{coord}"[^>]*>)<f>{re.escape(formula)}</f><v\s*/>(</c>)|'
+            rf'(<c r="{coord}"[^>]*>)<f>{re.escape(formula)}</f><v></v>(</c>)',
+            lambda m: f"{m[1] or m[3]}<f>{formula}</f><v>{results[coord]}</v></c>", sheet)
+        assert done == 1, sheet
+    parts["xl/worksheets/sheet1.xml"] = sheet.encode("utf-8")
+    with zipfile.ZipFile(path, "w") as target:
+        for name, data in parts.items():
+            target.writestr(name, data)
+    return path
+
+
+@pytest.fixture()
+def recalculated_pair(tmp_path):
+    """A1 is a total above the edited cell, C1 a formula somebody overwrote."""
+    total = {"A1": "SUM(A2:A3)"}
+    base = _with_cached_results(
+        _workbook(tmp_path / "a.xlsx", {"A1": "=SUM(A2:A3)", "A2": 1.5, "A3": 2, "C1": "=A2"}),
+        {**total, "C1": "A2"}, {"A1": "178.40500000000003", "C1": "1.5"})
+    cand = _with_cached_results(
+        _workbook(tmp_path / "b.xlsx", {"A1": "=SUM(A2:A3)", "A2": 2.5, "A3": 2, "C1": 9}),
+        total, {"A1": "178.90500000000003"})
+    return base, cand
+
+
+@pytest.mark.parametrize("mark", ["fill", "font", "border", "none"])
+def test_excel_review_lists_edits_before_recalculated_results(recalculated_pair, mark):
+    result = review_copy(*recalculated_pair, lang="ja", mark=mark)
+    wb = load_workbook(result.path)
+    ws = wb.worksheets[0]
+    rows = [[c.value for c in row] for row in ws.iter_rows(min_row=10)]
+    assert ws["C4"].value == "修正 3 件、再計算 1 件（計 4 件）"
+    # The overwritten formula is an edit, both its value and its formula.
+    assert [row[1] for row in rows] == ["Plan!A2", "Plan!C1", "Plan!C1", None, "Plan!A1"]
+    assert [row[0] for row in rows if row[1]] == [1, 2, 3, 4]
+    assert rows[3][0].startswith("再計算で変わった値")
+    assert rows[4][3:5] == ["178.405", "178.905"]
+    assert ws["B14"].hyperlink.location == "'Plan'!A1"
+
+    plan = wb["Plan"]
+    assert "再計算" in plan["A1"].comment.text
+    assert "再計算" not in plan["C1"].comment.text
+    if mark == "fill":
+        edited, moved = (plan[c].fill.fgColor.rgb[-6:] for c in ("A2", "A1"))
+        assert edited == plan["C1"].fill.fgColor.rgb[-6:] == result.colour
+        assert moved != edited and ws["A13"].fill.fgColor.rgb[-6:] == moved
+
+
+def test_review_keeps_full_digits_when_they_are_the_difference():
+    from templategate.review.common import readable_numbers
+    assert readable_numbers(198.35199999999998, 198.4) == ("198.352", "198.4")
+    assert readable_numbers(0.1 + 0.2, 0.3) == (0.1 + 0.2, 0.3)
+    assert readable_numbers(None, "x") == (None, "x")
+
+
 def _when(text: str) -> float:
     return datetime.strptime(text, "%Y-%m-%d %H:%M").timestamp()
 
@@ -505,12 +569,12 @@ def test_review_added_merge(tmp_path):
 
 
 def test_review_sparse_sheet(tmp_path):
-    from templategate.review.excel import _pick_colour
+    from templategate.review.excel import _pick_colours
 
     base = _workbook(tmp_path / "base.xlsx", {"Z100": 1})
     cand = _workbook(tmp_path / "sparse.xlsx", {"Z100": 2})
     wb = load_workbook(cand)
-    _pick_colour(wb, "fill")
+    _pick_colours(wb, "fill")
     assert len(wb.active._cells) == 1
     assert main(["review", "--baseline", str(base), "--candidate", str(cand)]) == 0
     assert load_workbook(default_output(cand))["Plan"]["Z100"].comment

@@ -108,6 +108,10 @@ class Change:
     # paragraph that shifted up behind it.  Evaluation ignores this: each
     # change is still judged on its own.
     group: str = ""
+    # A value that moved while the formula producing it stayed byte-identical:
+    # the answer was recomputed, not rewritten.  Set only by the comparison
+    # layer; nothing about the verdict depends on it.
+    recalculated: bool = False
     def to_dict(self) -> dict:
         # ``detail`` and ``group`` may be Detail instances, which are strings
         # carrying the message id that produced them.  They serialise as the

@@ -514,7 +514,9 @@ templategate review --baseline contract.docx --candidate contract.edited.docx --
 
 - **Excel:** changed cells are marked, each with a note giving the old and new
   value, and a `TemplateGate changes` sheet (`修正点一覧` with `--lang ja`) is
-  added in front, listing every change with a link to its cell.
+  added in front, listing every change with a link to its cell. Results that
+  only recalculated — the formula is the same, its answer moved — are listed
+  after the edits and marked in a second colour.
 - **Word:** paragraphs are aligned against the baseline and only the words that
   differ are marked — added words on the candidate's own runs, removed words
   put back where they were, struck through. A list of every change, formatting

@@ -84,6 +84,9 @@ Give the path, the number of changes, and the few that matter most. Say what
 applies:
 
 - The list is on the first sheet (Excel) or the first page (Word).
+- In Excel, edits are listed first; values that only recalculated (same
+  formula, new result) follow under their own heading, in a second colour.
+  Report the two counts separately, as the list sheet does.
 - The copy is for reading, not for delivery. In Excel, charts and other parts
   may be missing **from the copy**; the edited file still has them.
 - A review copy shows changes; it does not judge them. Whether the edit was

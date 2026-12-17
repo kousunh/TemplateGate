@@ -47,8 +47,20 @@ def describe(change: Change, t: Translator) -> Row:
         # A named delta already spells the fields out in the note; repeating
         # them as two dict dumps would only be noise.
         return Row(kind, "", "", note)
-    return Row(kind, human(change.old, _VALUE_LIMIT, t),
-               human(change.new, _VALUE_LIMIT, t), note)
+    old, new = readable_numbers(change.old, change.new)
+    return Row(kind, human(old, _VALUE_LIMIT, t), human(new, _VALUE_LIMIT, t), note)
+
+
+def readable_numbers(old, new):
+    """Both sides with floats as Excel shows them: 178.405, not 178.40500000000003.
+
+    Excel keeps 15 significant digits; what Python prints beyond them is
+    binary rounding noise.  When that noise is the whole difference, the full
+    digits stay, or the row would show two equal values as a change.
+    """
+    shown = tuple(format(value, ".15g") if isinstance(value, float) else value
+                  for value in (old, new))
+    return (old, new) if str(shown[0]) == str(shown[1]) else shown
 
 
 def first_unused(palette: Iterable[str], used: set[str]) -> str:

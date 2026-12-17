@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Excel review copies separate edits from recalculated results. A value that
+  moved while its formula stayed the same is listed after the edits, under a
+  heading of its own, and its cell is marked in a second colour. The summary
+  counts the two apart. `Change` carries this as `recalculated`, which also
+  appears in the JSON report; `check` verdicts are unchanged.
+
+### Changed
+
+- Review copies show numbers with Excel's 15 significant digits, so binary
+  rounding noise such as `178.40500000000003` reads `178.405`.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

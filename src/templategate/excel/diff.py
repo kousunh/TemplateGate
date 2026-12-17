@@ -466,7 +466,13 @@ def _diff_sheet(name: str, b: dict, c: dict, *,
         # Python equates True with 1 and False with 0.
         if old["value"] != new["value"] or (
                 legacy and isinstance(old["value"], bool) != isinstance(new["value"], bool)):
-            changes.append(Change(loc, ATTR_VALUE, old=old["value"], new=new["value"]))
+            # A cell whose formula did not move by one character, but whose
+            # stored answer did, was recalculated rather than edited.  A
+            # formula that changed or vanished is never marked: that is the
+            # damage this tool exists to show.
+            recalculated = bool(old["formula"]) and old["formula"] == new["formula"]
+            changes.append(Change(loc, ATTR_VALUE, old=old["value"], new=new["value"],
+                                  recalculated=recalculated))
         if old["formula"] != new["formula"]:
             said = ""
             if old["formula"] and not new["formula"]:

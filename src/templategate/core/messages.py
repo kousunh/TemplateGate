@@ -250,6 +250,14 @@ CATALOG: dict[str, dict[str, str]] = {
         "review.label.mark": "Mark",
         "review.label.mark_word": "Marks",
         "review.count_value": "{count}",
+        "review.count_split": ("{edited} edited, {recalculated} recalculated "
+                               "({count} in total)"),
+        "review.recalculated.band": ("Recalculated values: the formula is the same, "
+                                     "only its result changed"),
+        "review.recalculated.band_marked": (
+            "Recalculated values: the formula is the same, only its result "
+            "changed (marked like this row)"),
+        "review.recalculated.note": "TemplateGate: recalculated (formula unchanged)",
         "review.label.compared": "Compared",
         "review.file_modified": "{name} (modified {time})",
         "review.legend.sample": "Sample",
@@ -524,6 +532,12 @@ CATALOG: dict[str, dict[str, str]] = {
         "review.label.mark": "印の見本",
         "review.label.mark_word": "印の付け方",
         "review.count_value": "{count} 件",
+        "review.count_split": "修正 {edited} 件、再計算 {recalculated} 件（計 {count} 件）",
+        "review.recalculated.band": "再計算で変わった値（数式は同じで、計算結果だけが変わったもの）",
+        "review.recalculated.band_marked": (
+            "再計算で変わった値（数式は同じで、計算結果だけが変わったもの。"
+            "セルにはこの行と同じ印を付けています）"),
+        "review.recalculated.note": "TemplateGate: 再計算で変わった値（数式は同じ）",
         "review.label.compared": "比較した日時",
         "review.file_modified": "{name}（{time} 更新）",
         "review.legend.sample": "見本",
