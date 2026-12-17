@@ -39,6 +39,14 @@ python fixtures/generate.py    # writes to fixtures/generated/ (git-ignored)
 - Match the surrounding code style; the codebase is typed and ships `py.typed`,
   so keep annotations on public functions.
 
+## Agent skills and plugins
+
+The skills live only in `.agents/skills/`; both plugin manifests point
+there. Do not add a `skills/` copy, a `.codex/` folder or symlinks — the
+packaging tests reject them. On a release, bump the version in
+`pyproject.toml`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`
+together. See [docs/plugin-submission.md](docs/plugin-submission.md).
+
 ## Scope
 
 TemplateGate reads documents and never writes them. Changes that make it edit,

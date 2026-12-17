@@ -9,26 +9,8 @@
     {
       "name": "templategate",
       "source": "./",
-      "strict": false,
       "description": "Edit existing .xlsx/.xlsm/.xls/.docx files on a copy and verify them with templategate check before delivering; on request, show what changed in a marked review copy",
-      "author": {
-        "name": "TemplateGate contributors"
-      },
-      "homepage": "https://github.com/kousunh/TemplateGate",
-      "repository": "https://github.com/kousunh/TemplateGate",
-      "license": "MIT",
-      "keywords": [
-        "excel",
-        "word",
-        "office",
-        "policy-as-code",
-        "regression"
-      ],
-      "category": "productivity",
-      "skills": [
-        "./skills/office-document-regression",
-        "./skills/show-office-changes"
-      ]
+      "category": "productivity"
     }
   ]
 }

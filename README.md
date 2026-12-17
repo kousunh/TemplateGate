@@ -640,7 +640,7 @@ print(copy.path, len(copy.changes))
 
 ## For AI agents
 
-The `skills/` directory contains two agent skills:
+The `.agents/skills/` directory contains two agent skills:
 
 - `office-document-regression` teaches an agent the safe workflow: edit a
   copy, run `templategate check`, interpret the JSON report, and **never**
@@ -657,7 +657,14 @@ check fails), supported natively by Claude Code, Codex, ChatGPT / ChatGPT
 Work and a growing list of other agents (Gemini CLI, Cursor, GitHub
 Copilot, ...). The frontmatter `description` is the trigger, so no prompt or
 `AGENTS.md` wiring is needed. The skills run the
-`templategate` CLI, so install the package too.
+`templategate` CLI, so install the package too (`pip install templategate`,
+Python 3.10+; `templategate[xls]` for legacy `.xls`).
+
+The repository root is also a plugin for both Claude Code
+(`.claude-plugin/plugin.json`) and Codex (`.codex-plugin/plugin.json`).
+Both manifests point at the same `.agents/skills/`, so there is one copy of
+each skill. Install it as a plugin **or** copy the skill folders, not both,
+or the agent sees each skill twice.
 
 - **Claude Code** — this repository is also a plugin marketplace. Add it and
   install the plugin:
@@ -674,27 +681,32 @@ Copilot, ...). The frontmatter `description` is the trigger, so no prompt or
   claude plugin update templategate@templategate
   ```
 
-  To vendor
-  the skills instead, copy the directories into `.claude/skills/` in the
-  project, or `~/.claude/skills/` for every project:
+  To vendor the skills instead, copy them from a checkout of this
+  repository into `.claude/skills/` in your project, or `~/.claude/skills/`
+  for every project:
 
   ```bash
-  cp -r skills/* .claude/skills/
+  git clone https://github.com/kousunh/TemplateGate.git
+  mkdir -p <your-project>/.claude/skills
+  cp -r TemplateGate/.agents/skills/* <your-project>/.claude/skills/
   ```
 
-- **Codex** — `.agents/skills/` in the repository (auto-discovered from the
-  working directory up to the repo root), or `~/.agents/skills/` for every
-  project:
+- **Codex** — the repository carries a Codex plugin marketplace
+  (`.agents/plugins/marketplace.json`) for the plugin at its root. To use the
+  skills without the plugin, copy them into `.agents/skills/` in your
+  project (auto-discovered from the working directory up to the repo root),
+  or `~/.agents/skills/` for every project:
 
   ```bash
-  cp -r skills/* .agents/skills/
+  mkdir -p <your-project>/.agents/skills
+  cp -r TemplateGate/.agents/skills/* <your-project>/.agents/skills/
   ```
 
 - **ChatGPT / ChatGPT Work** — add the skill folders through the Skills
   feature; a workspace admin can share them with the whole team.
 
 - **Any other skills-capable agent** — the [`skills`](https://github.com/vercel-labs/skills)
-  CLI reads this repository's marketplace file and copies the skills into the
+  CLI finds the skills in this repository and copies them into the
   agent's own skills directory (`-g` for every project, `-a <agent>` to pick
   the agent):
 
@@ -708,13 +720,17 @@ The strongest deployment is committing the skills into the *document*
 repository itself, next to the baseline and the policy:
 
 ```bash
-cp -r skills/* <your-docs-repo>/.agents/skills/
+mkdir -p <your-docs-repo>/.agents/skills
+cp -r TemplateGate/.agents/skills/* <your-docs-repo>/.agents/skills/
 ```
 
 `.agents/skills/` is the vendor-neutral location. Anyone who opens that
 repository with a skills-capable agent gets the safe-edit workflow from
 their first prompt — nothing to install per machine, and the rules travel
 with the documents they protect.
+
+Plugin directory listings (Claude and OpenAI) are prepared in
+[docs/plugin-submission.md](docs/plugin-submission.md).
 
 ## GitHub Action
 

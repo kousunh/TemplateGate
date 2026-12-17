@@ -1,0 +1,20 @@
+{
+  "name": "templategate",
+  "interface": {
+    "displayName": "TemplateGate"
+  },
+  "plugins": [
+    {
+      "name": "templategate",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

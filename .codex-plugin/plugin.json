@@ -1,0 +1,30 @@
+{
+  "name": "templategate",
+  "version": "0.3.0",
+  "description": "Edit existing .xlsx/.xlsm/.xls/.docx files on a copy and verify them with templategate check before delivering; on request, show what changed in a marked review copy",
+  "author": {
+    "name": "TemplateGate contributors",
+    "url": "https://github.com/kousunh/TemplateGate"
+  },
+  "homepage": "https://github.com/kousunh/TemplateGate",
+  "repository": "https://github.com/kousunh/TemplateGate",
+  "license": "MIT",
+  "keywords": ["excel", "word", "office", "policy-as-code", "regression"],
+  "skills": "./.agents/skills/",
+  "interface": {
+    "displayName": "TemplateGate",
+    "shortDescription": "Safe Excel and Word edits",
+    "longDescription": "Two skills for existing Office documents. office-document-regression edits an .xlsx, .xlsm, .xls or .docx file on a copy and runs the templategate check against a policy before delivering it, so formulas, formatting, charts and everything outside the allowed edit stay intact; it never weakens the policy to make a failing check pass. show-office-changes writes a review copy with every change marked in place and listed, only when the user asks to see what changed. Both run the open-source templategate CLI (Python 3.10+) locally; no network service, MCP server or account is involved.",
+    "developerName": "TemplateGate contributors",
+    "category": "Productivity",
+    "capabilities": [],
+    "defaultPrompt": [
+      "Update the quantities in this Excel quote and check nothing else changed",
+      "Show me what changed between these two Word documents"
+    ],
+    "websiteURL": "https://github.com/kousunh/TemplateGate",
+    "supportURL": "https://github.com/kousunh/TemplateGate/issues",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg"
+  }
+}

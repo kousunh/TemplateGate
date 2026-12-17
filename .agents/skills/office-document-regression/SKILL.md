@@ -29,8 +29,8 @@ templategate --version
 ```
 
 If it is missing, install it with `pip install templategate` (or
-`pipx install templategate`). If your environment asks before installing
-packages, ask the user first.
+`pipx install templategate`). Ask the user before installing packages, and
+say what is missing if they decline.
 
 ## Workflow
 
