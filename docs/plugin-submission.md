@@ -1,0 +1,97 @@
+# Plugin directory submission
+
+Preparation for listing the `templategate` plugin in the Claude plugin
+directory and the OpenAI (ChatGPT / Codex) plugin directory. Nothing here is
+submitted automatically: an account owner submits through each portal.
+
+## Layout
+
+| Path | Read by | Purpose |
+| --- | --- | --- |
+| `.agents/skills/<name>/` | both plugins, Codex repo discovery | The only copy of each skill, with its `references/` |
+| `.claude-plugin/plugin.json` | Claude Code, Claude directory | Plugin manifest; `"skills": "./.agents/skills/"` |
+| `.claude-plugin/marketplace.json` | Claude Code `/plugin marketplace add` | Self-hosted marketplace; the plugin is the repo root (`"source": "./"`) |
+| `.codex-plugin/plugin.json` | Codex, OpenAI directory | Plugin manifest with the `interface` listing block |
+| `.agents/plugins/marketplace.json` | Codex repo marketplace | Lists the root plugin |
+| `assets/logo.svg` | Codex `interface.logo` / `composerIcon` | Square SVG icon |
+| `tools/build_plugin_zip.py` | maintainers | Builds the OpenAI upload ZIP |
+
+There is no `skills/` copy and no `.codex/` folder, so there is nothing to
+keep in sync. `tests/test_skill_packaging.py` fails if a second copy, a
+symlink, a version mismatch between `pyproject.toml` and either manifest, or
+a disagreement between the two manifests appears.
+
+## Releasing a new version
+
+Bump `version` in `pyproject.toml`, `.claude-plugin/plugin.json` and
+`.codex-plugin/plugin.json` together (the tests enforce it). Claude Code
+pins installed plugins to `version`, so an unbumped release keeps users on
+cached skills.
+
+## Validation
+
+```bash
+python -m pytest -q tests/test_skill_packaging.py   # manifests, skills, ZIP
+claude plugin validate --strict .                   # Claude plugin at the root
+claude plugin validate --strict .claude-plugin/marketplace.json   # Claude marketplace
+python tools/build_plugin_zip.py                    # dist/templategate-plugin-<version>.zip
+```
+
+## Claude plugin directory
+
+- Portal: https://claude.ai/directory/manage (paid claude.ai plan; on Team /
+  Enterprise an Owner, or a member granted the Directory permission).
+- Source: this GitHub repository, plugin folder = repository root.
+- Before submitting, run `claude plugin validate --strict .` and work through
+  https://claude.com/docs/plugins/pre-submission-checklist. The portal applies
+  checks the CLI does not.
+
+| Field | Value |
+| --- | --- |
+| Name | `templategate` |
+| Version | from `.claude-plugin/plugin.json` |
+| Description | from `.claude-plugin/plugin.json` |
+| Author | TemplateGate contributors |
+| License | MIT (`LICENSE` at the root) |
+| Homepage / repository | https://github.com/kousunh/TemplateGate |
+| Documentation | https://github.com/kousunh/TemplateGate#for-ai-agents |
+| Support | https://github.com/kousunh/TemplateGate/issues |
+| Components | 2 skills; no hooks, MCP servers, commands or agents |
+
+## OpenAI plugin directory (ChatGPT and Codex)
+
+- Portal: https://platform.openai.com/plugins → "Upload new or existing
+  plugin" (org owner, or a member with Apps Management Write; verified
+  developer identity required).
+- Upload: `dist/templategate-plugin-<version>.zip` from
+  `python tools/build_plugin_zip.py`. The archive maps `.agents/skills/` to a
+  root `skills/` and sets the manifest's `skills` to `"./skills/"`, which is
+  the only layout the upload validator accepts. All other bytes are copied
+  unchanged, and the build is reproducible. It refuses symlinks and any
+  untracked file under `.agents/skills/`, so build from a clean checkout.
+- The archive's `README.md` is the repository README; its relative links
+  (Japanese README, examples, this file) point at files not in the archive.
+- Skills-only plugin: no MCP server, app or lifecycle hook, so no test
+  cases, demo video or reviewer credentials are needed. The automated
+  metadata and skill scans must pass after upload.
+
+| Field | Value |
+| --- | --- |
+| Display name | TemplateGate |
+| Short description | Safe Excel and Word edits |
+| Long description | `interface.longDescription` in `.codex-plugin/plugin.json` |
+| Developer | TemplateGate contributors |
+| Category | Productivity |
+| Website / support | GitHub repository / issues |
+| Privacy policy / terms | none supplied (optional for a skills-only plugin; the plugin collects no data and calls no service) |
+| Starter prompts | `interface.defaultPrompt` |
+
+## External gates (not automated)
+
+- Portal-side validation and review in both directories.
+- Account eligibility, verified publisher identity and attestations.
+- Name availability in each directory.
+- A real install test after merge: `/plugin marketplace add kousunh/TemplateGate`
+  then `/plugin install templategate@templategate`, and confirm both
+  `templategate:` skills load; in Codex, add the repository marketplace and
+  install the plugin.

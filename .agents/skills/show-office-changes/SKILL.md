@@ -26,12 +26,11 @@ templategate review --help
 ```
 
 - `templategate` not found: install it with `pip install templategate`.
-- `invalid choice: 'review'`: the installed version is too old. Run
-  `pip install --upgrade templategate`. If `review` is still missing, the
-  release does not have it yet; install the current source instead:
-  `pip install --upgrade "templategate @ https://github.com/kousunh/TemplateGate/archive/refs/heads/main.zip"`.
+- `invalid choice: 'review'`: the installed version is too old (`review`
+  arrived in 0.2.0). Run `pip install --upgrade "templategate>=0.2"`.
 
-If your environment asks before installing packages, ask the user first.
+Ask the user before installing or upgrading packages, and say what is
+missing if they decline.
 
 ## 2. Find both versions
 

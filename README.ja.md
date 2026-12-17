@@ -638,7 +638,7 @@ print(copy.path, len(copy.changes))
 
 ## AIエージェント向け
 
-`skills/` に Agent Skill が2つ入っています。
+`.agents/skills/` に Agent Skill が2つ入っています。
 
 - `office-document-regression` — 「コピーを編集 → `templategate check` を
   実行 → JSONレポートを解釈 → **FAILを通すためにポリシーを書き換えることは
@@ -654,7 +654,15 @@ print(copy.path, len(copy.changes))
 Claude Code・Codex・ChatGPT / ChatGPT Work のほか、対応エージェントが
 増え続けています(Gemini CLI、Cursor、GitHub Copilot など)。frontmatter の
 `description` が引き金になるので、プロンプトや `AGENTS.md` への記述は不要です。
-スキルは `templategate` CLI を実行するので、パッケージも入れておいてください。
+スキルは `templategate` CLI を実行するので、パッケージも入れておいてください
+(`pip install templategate`、Python 3.10 以上。旧形式の `.xls` には
+`templategate[xls]`)。
+
+リポジトリのルートは Claude Code(`.claude-plugin/plugin.json`)と
+Codex(`.codex-plugin/plugin.json`)両方のプラグインでもあります。
+どちらのマニフェストも同じ `.agents/skills/` を指すので、スキルの実体は
+1つだけです。プラグインとして入れるか、スキルフォルダをコピーするかの
+**どちらか一方**にしてください。両方だと同じスキルが2つ見えます。
 
 - **Claude Code** — このリポジトリはプラグインのマーケットプレイスも
   兼ねています。追加してプラグインを入れます:
@@ -671,26 +679,32 @@ Claude Code・Codex・ChatGPT / ChatGPT Work のほか、対応エージェン�
   claude plugin update templategate@templategate
   ```
 
-  プラグインを使わずに同梱したい場合は、プロジェクトの `.claude/skills/`
-  (全プロジェクトで使うなら `~/.claude/skills/`)へコピーします:
+  プラグインを使わずに同梱したい場合は、このリポジトリを取得して
+  プロジェクトの `.claude/skills/`(全プロジェクトで使うなら
+  `~/.claude/skills/`)へコピーします:
 
   ```bash
-  cp -r skills/* .claude/skills/
+  git clone https://github.com/kousunh/TemplateGate.git
+  mkdir -p <プロジェクト>/.claude/skills
+  cp -r TemplateGate/.agents/skills/* <プロジェクト>/.claude/skills/
   ```
 
-- **Codex** — リポジトリの `.agents/skills/`(作業ディレクトリから
-  リポジトリルートまで自動走査されます。全プロジェクトで使うなら
-  `~/.agents/skills/`)へ:
+- **Codex** — このリポジトリには、ルートのプラグインを載せた Codex 用
+  マーケットプレイス(`.agents/plugins/marketplace.json`)があります。
+  プラグインを使わない場合は、プロジェクトの `.agents/skills/`(作業
+  ディレクトリからリポジトリルートまで自動走査されます。全プロジェクトで
+  使うなら `~/.agents/skills/`)へコピーします:
 
   ```bash
-  cp -r skills/* .agents/skills/
+  mkdir -p <プロジェクト>/.agents/skills
+  cp -r TemplateGate/.agents/skills/* <プロジェクト>/.agents/skills/
   ```
 
 - **ChatGPT / ChatGPT Work** — Skills 機能からスキルフォルダを追加します。
   ワークスペース管理者はチーム全体に共有できます。
 
 - **その他のスキル対応エージェント** — [`skills`](https://github.com/vercel-labs/skills)
-  CLI がこのリポジトリのマーケットプレイスファイルを読み、各エージェントの
+  CLI がこのリポジトリのスキルを見つけ、各エージェントの
   スキル用ディレクトリへコピーします(全プロジェクト用は `-g`、
   エージェントの指定は `-a <agent>`):
 
@@ -705,13 +719,17 @@ Claude Code・Codex・ChatGPT / ChatGPT Work のほか、対応エージェン�
 並べてスキルをコミットしておくことです:
 
 ```bash
-cp -r skills/* <文書リポジトリ>/.agents/skills/
+mkdir -p <文書リポジトリ>/.agents/skills
+cp -r TemplateGate/.agents/skills/* <文書リポジトリ>/.agents/skills/
 ```
 
 `.agents/skills/` はベンダー中立の置き場所です。そのリポジトリを
 スキル対応エージェントで開いた人は、最初のプロンプトから安全な編集
 ワークフローで作業することになります — マシンごとの導入は不要で、
 ルールが守るべき文書と一緒に移動します。
+
+プラグインディレクトリ(Claude・OpenAI)への掲載準備は
+[docs/plugin-submission.md](docs/plugin-submission.md) にまとめています。
 
 ## GitHub Action
 
