@@ -294,6 +294,13 @@ def test_zip_contents_match_the_repository_byte_for_byte(plugin_zip):
     assert manifest == repo
 
 
+def test_zip_text_uses_lf_even_on_windows(plugin_zip):
+    with zipfile.ZipFile(plugin_zip) as zf:
+        for name in zf.namelist():
+            if name == "LICENSE" or name.endswith((".md", ".svg", ".json")):
+                assert b"\r\n" not in zf.read(name), name
+
+
 def test_the_zip_build_is_reproducible(plugin_zip, tmp_path):
     again = builder().build(tmp_path / "again.zip")
     assert again.read_bytes() == plugin_zip.read_bytes()

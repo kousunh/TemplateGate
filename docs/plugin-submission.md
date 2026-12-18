@@ -95,3 +95,53 @@ python tools/build_plugin_zip.py                    # dist/templategate-plugin-<
   then `/plugin install templategate@templategate`, and confirm both
   `templategate:` skills load; in Codex, add the repository marketplace and
   install the plugin.
+
+### Install check without touching your own Claude config
+
+Run either block from outside the checkout. Both use a fresh
+`CLAUDE_CONFIG_DIR` for the user-scoped marketplace and plugin, restore the
+previous environment on exit, and print the directory they leave for
+inspection. After success or failure, you can remove that printed directory
+once you finish inspecting it. To test a local checkout, replace
+`kousunh/TemplateGate` with its quoted absolute path.
+
+**Bash**
+
+```bash
+(
+  config_dir="$(mktemp -d)" || exit 1
+  [[ -n "$config_dir" && -d "$config_dir" ]] || exit 1
+  export CLAUDE_CONFIG_DIR="$config_dir" || exit 1
+  printf 'Temporary Claude config: %s\n' "$CLAUDE_CONFIG_DIR"
+  claude plugin marketplace add kousunh/TemplateGate || exit 1
+  claude plugin install templategate@templategate || exit 1
+  claude plugin details templategate@templategate || exit 1
+)
+```
+
+**Windows PowerShell**
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $previous = $env:CLAUDE_CONFIG_DIR
+    try {
+        $path = Join-Path ([IO.Path]::GetTempPath()) ("tg-" + [guid]::NewGuid())
+        $dir = New-Item -ItemType Directory -Path $path
+        $env:CLAUDE_CONFIG_DIR = $dir.FullName
+        Write-Host "Temporary Claude config: $env:CLAUDE_CONFIG_DIR"
+        claude plugin marketplace add kousunh/TemplateGate
+        if ($LASTEXITCODE -ne 0) { throw 'Marketplace add failed' }
+        claude plugin install templategate@templategate
+        if ($LASTEXITCODE -ne 0) { throw 'Plugin install failed' }
+        claude plugin details templategate@templategate
+        if ($LASTEXITCODE -ne 0) { throw 'Plugin details failed' }
+    } finally {
+        $env:CLAUDE_CONFIG_DIR = $previous
+    }
+}
+```
+
+Check that `plugin details` lists `Skills (2)` with
+`office-document-regression` and `show-office-changes`. This inventory
+check works without signing in or starting a `claude -p` session.
