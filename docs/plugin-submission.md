@@ -58,7 +58,7 @@ python tools/build_plugin_zip.py                    # dist/templategate-plugin-<
 | --- | --- |
 | Name | `templategate` |
 | Display name | `TemplateGate` (`displayName`) |
-| Icon | `./assets/logo.svg` (`icon`; also shown at the top of the README) |
+| Icon | `./assets/logo.svg` (`icon`; also shown at the top of the README). The reference sets no icon format, so if the listing shows no icon, point `icon` at `./assets/logo-512.png` |
 | Version | from `.claude-plugin/plugin.json` |
 | Description | from `.claude-plugin/plugin.json` |
 | Author | TemplateGate contributors |
