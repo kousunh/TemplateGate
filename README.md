@@ -659,15 +659,18 @@ check fails), supported natively by Claude Code, Codex, ChatGPT / ChatGPT
 Work and a growing list of other agents (Gemini CLI, Cursor, GitHub
 Copilot, ...). The frontmatter `description` is the trigger, so no prompt or
 `AGENTS.md` wiring is needed. The skills run the
-`templategate` CLI, so install the package too (`pip install templategate`,
-Python 3.10+; `templategate[xls]` for legacy `.xls`). The skills never
-install it themselves: if the CLI is missing, they stop and ask you to run
-`pip install templategate==<version>` with the version the plugin was
-released with.
+`templategate` CLI, so install the package too (`pip install templategate==0.3.0`,
+Python 3.10+; `templategate[xls]==0.3.0` for legacy `.xls`; the version is the
+one in `pyproject.toml`). That version or any newer one works. The skills
+never install it themselves: if the CLI is missing or older, they stop and
+ask you to run `pip install templategate==<version>` with the version the
+plugin was released with.
 
 **What the plugin runs and sends.** The two skills only run the local
 `templategate` CLI on the files you point them at, and write their output
-next to them. They send nothing anywhere and call no service. The only
+next to them. With the default `semantic: off` they send nothing anywhere
+and call no service (a `semantic` mode you configure yourself runs your own
+command; see [Privacy](#privacy)). The only
 network access is the `pip install` you run yourself, which downloads the
 package from PyPI (`pypi.org`, `files.pythonhosted.org`). See
 [Privacy](#privacy).

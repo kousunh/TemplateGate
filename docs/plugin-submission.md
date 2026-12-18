@@ -13,7 +13,8 @@ submitted automatically: an account owner submits through each portal.
 | `.claude-plugin/marketplace.json` | Claude Code `/plugin marketplace add` | Self-hosted marketplace; the plugin is the repo root (`"source": "./"`) |
 | `.codex-plugin/plugin.json` | Codex, OpenAI directory | Plugin manifest with the `interface` listing block |
 | `.agents/plugins/marketplace.json` | Codex repo marketplace | Lists the root plugin |
-| `assets/logo.svg` | Codex `interface.logo` / `composerIcon` | Square SVG icon |
+| `assets/logo.svg` | Codex `interface.logo` / `composerIcon`, Claude `icon` | Square SVG icon (also shown in the README) |
+| `assets/logo-512.png` | fallback only | Spare PNG for `icon` if a directory shows no SVG icon |
 | `tools/build_plugin_zip.py` | maintainers | Builds the OpenAI upload ZIP |
 
 There is no `skills/` copy and no `.codex/` folder, so there is nothing to
@@ -24,15 +25,17 @@ a disagreement between the two manifests appears.
 ## Releasing a new version
 
 Bump `version` in `pyproject.toml`, `.claude-plugin/plugin.json` and
-`.codex-plugin/plugin.json` together (the tests enforce it). Claude Code
-pins installed plugins to `version`, so an unbumped release keeps users on
-cached skills.
+`.codex-plugin/plugin.json` together, and also the pinned version in both
+`SKILL.md` files (`templategate==X.Y.Z` / `templategate[xls]==X.Y.Z` in the
+body and in `compatibility`). The tests enforce all of it. Claude Code pins
+installed plugins to `version`, so an unbumped release keeps users on cached
+skills.
 
 ## Validation
 
 ```bash
 python -m pytest -q tests/test_skill_packaging.py   # manifests, skills, ZIP
-claude plugin validate --strict .                   # Claude plugin at the root
+claude plugin validate --strict --profile directory .   # Claude plugin at the root, directory checks
 claude plugin validate --strict .claude-plugin/marketplace.json   # Claude marketplace
 python tools/build_plugin_zip.py                    # dist/templategate-plugin-<version>.zip
 ```

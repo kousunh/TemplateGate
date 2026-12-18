@@ -25,7 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sends (only the local CLI; nothing leaves the machine) and gives three
   example prompts.
 - `docs/submission/claude-directory-checklist.md`: pre-submission audit
-  against the Claude plugin directory requirements.
+  against the Claude plugin directory requirements, and
+  `docs/submission/openai-directory-checklist.md` for the OpenAI directory.
+- `interface.brandColor` in the Codex manifest, and `assets/logo-512.png` as a
+  spare PNG icon.
+- `.gitattributes` `eol=lf` rules for the files copied byte for byte into the
+  upload ZIP, with a test that checks they stay LF.
+- `docs/plugin-submission.md` describes an isolated install check (a fresh
+  environment) for the pinned CLI version.
 
 ### Changed
 

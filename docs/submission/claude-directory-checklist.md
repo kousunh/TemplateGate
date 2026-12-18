@@ -1,7 +1,7 @@
 # Claude plugin directory: pre-submission audit
 
-Audit of `kousunh/TemplateGate` at `main` (after PR #4, commit `c042675`) plus
-the manifest fix on branch `cloud/claude-directory-audit`, against the official
+Audit of `kousunh/TemplateGate`, now integrated on `integrate/plugin-submission`
+(the earlier audit and fix branches are merged into it), against the official
 requirements as published on 2026-12-18. Nothing has been submitted, tagged or
 released.
 
@@ -45,7 +45,7 @@ $ claude plugin validate --strict --profile directory .     # Claude Code 2.1.35
 $ claude plugin validate --strict .claude-plugin/marketplace.json
 √ Validation passed
 $ python -m pytest -q tests/test_skill_packaging.py
-22 passed
+all passed (`tests/test_skill_packaging.py`)
 ```
 
 `--profile directory` comes from `claude plugin validate --help` (Claude Code
@@ -61,7 +61,7 @@ $ claude plugin validate --strict --profile directory .     # Claude Code 2.1.35
 $ claude plugin validate --strict .claude-plugin/marketplace.json
 √ Validation passed
 $ python -m pytest -q
-676 passed
+full suite passed
 ```
 
 The CLI still notes "Hosts not read for: skills (2)": the skills run the local
@@ -87,7 +87,7 @@ policy review that the CLI does not [CHK].
 | L-6 | Names valid on Windows and macOS; folder names `[A-Za-z0-9._-]` [CHK] | PASS | |
 | L-7 | No `export-ignore` or `export-subst` in any `.gitattributes` [CHK] | PASS | Only `text`/`binary` attributes |
 | L-8 | Repo < 50 MiB archived, < 10,000 entries, each file < 5 MiB [CHK] | PASS | `git archive` ≈ 0.9 MB, 93 tracked files, largest < 256 KiB |
-| L-9 | Each non-image file < 256 KiB; ≤ 512 files; only text, images and fonts (no other binaries) [CHK] | PASS | All text (`.py`, `.md`, `.yml`, `.json`, `.svg`, ...) plus one complete PNG (`assets/logo-512.png`); PNG and SVG are allowed [CHK]. Office fixtures are generated at test time, not committed |
+| L-9 | Each non-image file < 256 KiB; ≤ 512 files; only text, images and fonts (no other binaries) [CHK] | PASS | Text files (`.py`, `.md`, `.yml`, `.json`, `.svg`, ...) plus one binary image, `assets/logo-512.png`; images (PNG, SVG) are allowed [CHK], so the PNG is not a binary-file problem. Office fixtures are generated at test time, not committed |
 | L-10 | Readable source, not minified or packed [CHK] | PASS | |
 
 Because the plugin folder is the whole repository, the directory scans the
@@ -160,7 +160,7 @@ No frontmatter change was needed.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| P-1 | A privacy policy link is required for "Software that collects user data or connects to a remote service" [POL §3A] | FIXED (P-D: link added although not required) | The plugin collects no data, has no MCP server or remote service, and the CLI runs locally. The only network access is an optional, user-approved `pip install` from PyPI. A privacy policy is not required as far as the policy text shows. Added anyway: README "## Privacy" (JA "## プライバシー"), `privacyPolicyUrl` in `.claude-plugin/plugin.json`, and `interface.privacyPolicyURL` in `.codex-plugin/plugin.json` (a documented Codex field, https://developers.openai.com/plugins/deploy/submission) |
+| P-1 | A privacy policy link is required for "Software that collects user data or connects to a remote service" [POL §3A] | FIXED (P-D: link added although not required) | The plugin collects no data, has no MCP server or remote service, and the CLI runs locally. The skills never install anything; the only network access is the `pip install` the user runs themselves from PyPI. A privacy policy is not required as far as the policy text shows. Added anyway: README "## Privacy" (JA "## プライバシー"), `privacyPolicyUrl` in `.claude-plugin/plugin.json`, and `interface.privacyPolicyURL` in `.codex-plugin/plugin.json` (a documented Codex field, https://developers.openai.com/plugins/deploy/submission) |
 | P-2 | "At least three working examples of prompts or use cases" [POL §3D–3E] | FIXED (P-E) | The three "Example prompts" below are in README "For AI agents" (EN/JA) |
 | P-3 | Data-handling questions in the portal [SUB] | DECIDE | Suggested answers below. [SUB] only paraphrases the questions; check the live form's wording |
 | P-4 | Contact email + four acknowledgements [SUB] | DECIDE | Owner only. Do not put a personal email in the repo |
@@ -279,15 +279,7 @@ README, not typed in [SUB].
 
 **Longer description (if the form or reviewer asks for one)**
 
-> Two skills for existing Office documents. office-document-regression edits
-> an .xlsx, .xlsm, .xls or .docx file on a copy and runs the templategate
-> check against a policy before delivering it, so formulas, formatting,
-> charts and everything outside the allowed edit stay intact; it never
-> weakens the policy to make a failing check pass. show-office-changes writes
-> a review copy with every change marked in place and listed, only when the
-> user asks to see what changed. Both run the open-source templategate CLI
-> (Python 3.10+) locally; no network service, MCP server or account is
-> involved.
+> Two skills for existing Office documents. office-document-regression edits an .xlsx, .xlsm, .xls or .docx file on a copy and runs the templategate check against a policy before delivering it, so formulas, formatting, charts and everything outside the allowed edit stay intact; it never weakens the policy to make a failing check pass. show-office-changes writes a review copy with every change marked in place and listed, only when the user asks to see what changed. Both run the open-source templategate CLI (Python 3.10+) locally on the user's files; the plugin has no MCP server, collects no data and needs no account. The skills never install anything themselves: if the CLI is missing or too old, they stop and ask the user to install the pinned version from PyPI.
 
 **Example prompts (three, for [POL §3E])**
 
