@@ -12,8 +12,9 @@ the original findings are kept for reference.
 **Update (second review, against [CHK], [SUB] and [REF] read in full):** N-1
 was not a gap (see the item); L-7, the icon note, the data-handling questions
 and the toggle name were corrected. The submission is planned with the
-`v0.3.1` tag. Version numbers in this file that say `0.3.0` are the current
-value; the release commit for 0.3.1 raises them.
+`v0.3.1` tag. The release commit has raised every version and pin to
+`0.3.1`; remaining mentions of `0.3.0` describe the state at audit time or the
+old `v0.3.0` tag.
 
 Status legend: **PASS** = meets the requirement · **GAP** = missing or likely
 to be flagged · **DECIDE** = needs the owner's decision · **FIXED** = fixed in
@@ -104,7 +105,7 @@ committed. Committing one would get the submission **held**.
 | M-3 | Name not taken by another organization's plugin [CHK][SUB] | DECIDE | Can only be checked in the portal ("Already submitted by another organization") |
 | M-4 | `name`/`displayName`/`author.name` not mistakable for an existing brand; one script, no look-alike characters [CHK] | PASS | `TemplateGate` / `TemplateGate contributors`. Do a quick trademark search if unsure |
 | M-5 | Component keys spelled as in the reference, not inside `experimental` [CHK] | PASS | Only `skills` |
-| M-6 | `description`, `author`, `version` set [CHK] | PASS | `0.3.0` today, raised to `0.3.1` by the release commit; always matching `pyproject.toml` (enforced by test) |
+| M-6 | `description`, `author`, `version` set [CHK] | PASS | `0.3.1` (raised from `0.3.0` by the release commit); always matching `pyproject.toml` (enforced by test) |
 | M-7 | Component paths start with `./` and resolve inside the plugin [REF] | PASS | `"skills": "./.agents/skills/"`. A custom `skills` path is *added to* the default `skills/` scan [REF]. No `skills/` dir exists, so nothing loads twice |
 | M-8 | Listing fields read by the directory: `icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl` [REF] | FIXED | Added `"icon": "./assets/logo.svg"` (256×256 square SVG, 434 bytes). SVG is an allowed file type ("text files, SVG included" [CHK]), but [REF] sets no format for `icon` (its example is `./logo.png`), so nothing guarantees the directory renders an SVG icon. If the listing shows no icon, switch `icon` to the PNG fallback `./assets/logo-512.png`. Added `"privacyPolicyUrl": "https://github.com/kousunh/TemplateGate#privacy"` (P-D). No terms of service (none needed) |
 | M-9 | `displayName` (optional, any casing) [REF] | FIXED | Added `"displayName": "TemplateGate"` to match the Codex `interface.displayName` |
@@ -142,7 +143,7 @@ No frontmatter change was needed.
 
 | # | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
-| N-1 | Code a plugin runs or installs must be installable in a way the directory can check: a command that runs or installs a Python package (`uvx`, `pip install`) "in a hook, a skill's `` !`…` `` line, or a script" is flagged "Installs code in a way the directory can't check" [CHK] | PASS (not in scope of the check) | The check covers commands the plugin itself runs. [CHK]: "A script that `SKILL.md` only tells Claude to run isn't part of this check." Neither `SKILL.md` has a `` !`…` `` line (S-7), and the `pip install` lines are prose instructions, so this check never applied. The first audit marked it "GAP (likely held)"; that was wrong. P-A was still applied as an optional improvement: the skills stop and ask the user to run `pip install templategate==<version>` (`0.3.0` today, `0.3.1` at release); tests keep the pin equal to `pyproject.toml`. Note that this is **not** a pin in [CHK]'s sense: "For Python, a PyPI version alone isn't a pin"; a pin there means `uv init --bare` + `uv add <pkg>==x.y.z` with `pyproject.toml` and `uv.lock` committed. That only matters if the plugin itself ran the install |
+| N-1 | Code a plugin runs or installs must be installable in a way the directory can check: a command that runs or installs a Python package (`uvx`, `pip install`) "in a hook, a skill's `` !`…` `` line, or a script" is flagged "Installs code in a way the directory can't check" [CHK] | PASS (not in scope of the check) | The check covers commands the plugin itself runs. [CHK]: "A script that `SKILL.md` only tells Claude to run isn't part of this check." Neither `SKILL.md` has a `` !`…` `` line (S-7), and the `pip install` lines are prose instructions, so this check never applied. The first audit marked it "GAP (likely held)"; that was wrong. P-A was still applied as an optional improvement: the skills stop and ask the user to run `pip install templategate==<version>` (now `0.3.1`); tests keep the pin equal to `pyproject.toml`. Note that this is **not** a pin in [CHK]'s sense: "For Python, a PyPI version alone isn't a pin"; a pin there means `uv init --bare` + `uv add <pkg>==x.y.z` with `pyproject.toml` and `uv.lock` committed. That only matters if the plugin itself ran the install |
 | N-2 | Describe in the README everything the plugin runs, sends or fetches [CHK]; `network.hosts` lists reached hosts [REF] | FIXED (README) · `network.hosts` not declared | README "For AI agents" (EN/JA) now states what the plugin runs and sends (P-B): only the local CLI, nothing sent; the only network access is the user's own `pip install` from PyPI. `network.hosts` is **not** declared: since P-A the skills install nothing, so the plugin itself reaches no host |
 | N-3 | No real credentials in any file; no reading env credentials [CHK] | PASS | None. `semantic.command` (user-configured) is documented in `SECURITY.md` |
 | N-4 | No MCP servers or hooks to validate [CHK] | PASS | Skills only |

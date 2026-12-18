@@ -45,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `strict: false`; the plugin manifest declares them.
 - The skills no longer install anything themselves. If the CLI is missing
   (or too old), they stop and ask the user to run
-  `pip install templategate==0.3.0` (`templategate[xls]==0.3.0` for `.xls`).
+  `pip install templategate==0.3.1` (`templategate[xls]==0.3.1` for `.xls`).
   The pin replaces the unpinned `pip install` / `pipx install` and the
   `templategate>=0.2` range, and tests keep it equal to the package version.
   They never suggest installing from the moving `main` branch.

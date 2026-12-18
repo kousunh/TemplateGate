@@ -1,7 +1,8 @@
 # OpenAI plugin directory: submission checklist for `templategate`
 
 Updated on 2026-12-18 with the desktop-only decision for the planned
-0.3.1 submission. The audited manifest still says 0.3.0. Nothing has been
+0.3.1 submission. The audit ran when the manifest said 0.3.0; the release
+commit has since raised it to 0.3.1. Nothing has been
 uploaded or submitted as part of this audit.
 
 Status key:
