@@ -659,8 +659,8 @@ check fails), supported natively by Claude Code, Codex, ChatGPT / ChatGPT
 Work and a growing list of other agents (Gemini CLI, Cursor, GitHub
 Copilot, ...). The frontmatter `description` is the trigger, so no prompt or
 `AGENTS.md` wiring is needed. The skills run the
-`templategate` CLI, so install the package too (`pip install templategate==0.3.0`,
-Python 3.10+; `templategate[xls]==0.3.0` for legacy `.xls`; the version is the
+`templategate` CLI, so install the package too (`pip install templategate==0.3.1`,
+Python 3.10+; `templategate[xls]==0.3.1` for legacy `.xls`; the version is the
 one in `pyproject.toml`). That version or any newer one works. The skills
 never install it themselves: if the CLI is missing or older, they stop and
 ask you to run `pip install templategate==<version>` with the version the

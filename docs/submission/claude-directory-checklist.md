@@ -193,7 +193,7 @@ P-F; they are applied as described in the items above. P-G needed no change
 **P-A (N-1): installation instructions in the SKILL.md bodies.** *Applied as an optional improvement (stop-and-ask form, exact version).* N-1 turned out not to apply (prose in `SKILL.md` is outside the check), so this was not needed to pass; it is kept because a skill that never installs packages itself is easier to review. Original proposal:
 
 > If `templategate` is missing, stop and tell the user to install it
-> (`pip install templategate==0.3.0`, or `templategate[xls]==0.3.0` for `.xls`).
+> (`pip install templategate==0.3.1`, or `templategate[xls]==0.3.1` for `.xls`).
 > Do not install packages yourself.
 
 Apply this to `office-document-regression/SKILL.md` ("Before you start") and

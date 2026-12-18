@@ -71,7 +71,7 @@ stricter rule:
 | # | Field | Status | Evidence |
 | --- | --- | --- | --- |
 | B1 | `name` `templategate` | PASS | ≤64 characters, ASCII letters and hyphens (ERR). The longest combined name, `templategate:office-document-regression`, is 39 characters, within the 64 limit. |
-| B2 | `version` `0.3.0` | PASS | Semver, required for Codex (SUBMIT). |
+| B2 | `version` `0.3.1` | PASS | Semver, required for Codex (SUBMIT). |
 | B3 | `description` (165 characters) | PASS | ≤1,024 (ERR). |
 | B4 | `author.name`, `homepage`, `repository`, `license`, `keywords` (5) | PASS | `author.name` ≤120. URLs are HTTPS. `keywords` ≤25 (SUBMIT). |
 | B5 | Paths start with `./` and stay inside the plugin root | PASS | BUILD and ERR `branding_asset_path_missing_root_prefix`. |
