@@ -1,5 +1,7 @@
 # TemplateGate
 
+![TemplateGate logo](assets/logo.svg)
+
 [English](README.md) | **日本語**
 
 [![CI](https://github.com/kousunh/TemplateGate/actions/workflows/ci.yml/badge.svg)](https://github.com/kousunh/TemplateGate/actions/workflows/ci.yml)
@@ -656,7 +658,22 @@ Claude Code・Codex・ChatGPT / ChatGPT Work のほか、対応エージェン�
 `description` が引き金になるので、プロンプトや `AGENTS.md` への記述は不要です。
 スキルは `templategate` CLI を実行するので、パッケージも入れておいてください
 (`pip install templategate`、Python 3.10 以上。旧形式の `.xls` には
-`templategate[xls]`)。
+`templategate[xls]`)。スキルが自分でパッケージを入れることはありません。
+CLI が見つからなければ作業を止め、プラグインのリリース版に合わせた
+`pip install templategate==<バージョン>` を実行するよう案内します。
+
+**プラグインが実行するもの・送るもの。** 2つのスキルは、指定されたファイルに
+対してローカルの `templategate` CLI を実行し、結果をその横に書き出すだけです。
+どこにもデータを送らず、外部サービスも呼びません。ネットワークを使うのは、
+ユーザーが自分で実行する `pip install` が PyPI(`pypi.org`、
+`files.pythonhosted.org`)からパッケージを取得するときだけです。
+[プライバシー](#プライバシー)を参照してください。
+
+プロンプトの例:
+
+1. 「この Excel の見積書の数量を更新して、ほかが変わっていないか確認して」
+2. 「この Word の契約書テンプレートに日付を記入して、`contract.policy.yaml` で検証して」
+3. 「この2つの Word 文書で何が変わったか見せて」
 
 リポジトリのルートは Claude Code(`.claude-plugin/plugin.json`)と
 Codex(`.codex-plugin/plugin.json`)両方のプラグインでもあります。
@@ -773,6 +790,19 @@ cp -r TemplateGate/.agents/skills/* <文書リポジトリ>/.agents/skills/
 - 別のOfficeアプリで保存し直した際の差分の正規化(Round-trip)
 - PDF・見た目のリグレッション検査
 - クラウドへのアップロード(semantic `off` なら通信ゼロ)
+
+## プライバシー
+
+TemplateGate はすべてお使いのマシン上で動きます。データを収集せず、
+テレメトリもなく、アカウントも不要で、外部サービスを呼びません。渡された
+文書を読み、頼まれたファイル(編集したコピー・レポート・確認用の写し)だけを
+書き出します。`semantic.mode: off`(既定)では通信を一切行いません。
+ほかの semantic モードは、ユーザー自身が設定したコマンドを実行するだけです
+([意味解析(semantic)は任意](#意味解析semanticは任意)と
+[SECURITY.md](SECURITY.md) を参照)。Claude Code・Codex 用プラグインも
+これに何も加えません。スキルは同じローカル CLI を実行するだけで、何も
+送りません。ネットワークを使うのは、ユーザーが自分で PyPI から
+パッケージを入れるときだけです。
 
 ## ライセンス
 

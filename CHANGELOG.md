@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   listing fields and the steps that stay manual.
 - Packaging tests pin both skills and their references, both manifests and
   marketplaces, matching versions, and the ZIP's contents byte for byte.
+- Claude plugin directory listing fields: `displayName`, `icon`
+  (`assets/logo.svg`, now also shown at the top of the README) and
+  `privacyPolicyUrl`; the Codex manifest gains `interface.privacyPolicyURL`.
+  Both point to the new README "Privacy" section.
+- The README's "For AI agents" section states what the plugin runs and
+  sends (only the local CLI; nothing leaves the machine) and gives three
+  example prompts.
+- `docs/submission/claude-directory-checklist.md`: pre-submission audit
+  against the Claude plugin directory requirements.
 
 ### Changed
 
@@ -25,8 +34,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copy. Vendoring instructions now copy from `.agents/skills/`.
 - The Claude marketplace entry no longer lists the skills or sets
   `strict: false`; the plugin manifest declares them.
-- The skills ask before installing the CLI and no longer suggest installing
-  from the moving `main` branch.
+- The skills no longer install anything themselves. If the CLI is missing
+  (or too old), they stop and ask the user to run
+  `pip install templategate==0.3.0` (`templategate[xls]==0.3.0` for `.xls`).
+  The pin replaces the unpinned `pip install` / `pipx install` and the
+  `templategate>=0.2` range, and tests keep it equal to the package version.
+  They never suggest installing from the moving `main` branch.
 
 ## [0.3.0] - 2026-12-17
 

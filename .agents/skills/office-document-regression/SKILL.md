@@ -11,8 +11,9 @@ description: >-
   — or when a `*.policy.yaml` or `templategate` is mentioned. Not needed when creating a brand-new document from scratch.
 license: MIT
 compatibility: >-
-  Requires the templategate CLI (Python 3.10+, `pip install templategate`,
-  or `templategate[xls]` for .xls files) and a shell to run it.
+  Requires the templategate CLI 0.3.0, installed by the user beforehand
+  (Python 3.10+, `pip install templategate==0.3.0`, or
+  `templategate[xls]==0.3.0` for .xls files), and a shell to run it.
 ---
 
 # Office document regression check (TemplateGate)
@@ -28,9 +29,15 @@ Check that the CLI is available:
 templategate --version
 ```
 
-If it is missing, install it with `pip install templategate` (or
-`pipx install templategate`). Ask the user before installing packages, and
-say what is missing if they decline.
+If it is missing, stop. Do not install packages yourself. Tell the user that
+the `templategate` CLI is needed and ask them to install it:
+
+```bash
+pip install templategate==0.3.0
+```
+
+For `.xls` files they need `pip install "templategate[xls]==0.3.0"` instead.
+Continue once they confirm it is installed.
 
 ## Workflow
 

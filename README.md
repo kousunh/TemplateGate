@@ -1,5 +1,7 @@
 # TemplateGate
 
+![TemplateGate logo](assets/logo.svg)
+
 **English** | [日本語](README.ja.md)
 
 [![CI](https://github.com/kousunh/TemplateGate/actions/workflows/ci.yml/badge.svg)](https://github.com/kousunh/TemplateGate/actions/workflows/ci.yml)
@@ -658,7 +660,24 @@ Work and a growing list of other agents (Gemini CLI, Cursor, GitHub
 Copilot, ...). The frontmatter `description` is the trigger, so no prompt or
 `AGENTS.md` wiring is needed. The skills run the
 `templategate` CLI, so install the package too (`pip install templategate`,
-Python 3.10+; `templategate[xls]` for legacy `.xls`).
+Python 3.10+; `templategate[xls]` for legacy `.xls`). The skills never
+install it themselves: if the CLI is missing, they stop and ask you to run
+`pip install templategate==<version>` with the version the plugin was
+released with.
+
+**What the plugin runs and sends.** The two skills only run the local
+`templategate` CLI on the files you point them at, and write their output
+next to them. They send nothing anywhere and call no service. The only
+network access is the `pip install` you run yourself, which downloads the
+package from PyPI (`pypi.org`, `files.pythonhosted.org`). See
+[Privacy](#privacy).
+
+Example prompts:
+
+1. "Update the quantities in this Excel quote and check nothing else changed."
+2. "Fill in the dates on this Word contract template, then verify it against
+   `contract.policy.yaml`."
+3. "Show me what changed between these two Word documents."
 
 The repository root is also a plugin for both Claude Code
 (`.claude-plugin/plugin.json`) and Codex (`.codex-plugin/plugin.json`).
@@ -776,6 +795,18 @@ any third-party action.
 - No visual/PDF regression.
 - Semantic mode `off` performs zero network calls; TemplateGate itself never
   uploads your documents anywhere.
+
+## Privacy
+
+TemplateGate runs entirely on your machine. It collects no data, has no
+telemetry, needs no account and calls no service. It reads the documents you
+pass to it and writes only the files you ask for (an edited copy, a report,
+a review copy). `semantic.mode: off` (the default) makes no network calls;
+the other semantic modes run only the command you configure yourself (see
+[Optional semantic checks](#optional-semantic-checks) and
+[SECURITY.md](SECURITY.md)). The Claude Code and Codex plugin adds nothing to
+this: its skills run the same local CLI and send nothing. The only network
+access is installing the package from PyPI, which you do yourself.
 
 ## License
 

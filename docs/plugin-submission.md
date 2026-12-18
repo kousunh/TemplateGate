@@ -41,14 +41,24 @@ python tools/build_plugin_zip.py                    # dist/templategate-plugin-<
 
 - Portal: https://claude.ai/directory/manage (paid claude.ai plan; on Team /
   Enterprise an Owner, or a member granted the Directory permission).
-- Source: this GitHub repository, plugin folder = repository root.
-- Before submitting, run `claude plugin validate --strict .` and work through
+- Source: this GitHub repository, plugin folder = repository root (leave the
+  plugin path empty).
+- Branch or tag: **not `v0.3.0`**. That tag (and `v1`) predates the plugin
+  manifests, so `.claude-plugin/plugin.json` does not exist there and
+  validation fails. The plan is to submit with the `v0.3.1` tag once 0.3.1
+  is released with the manifests in it.
+- Before submitting, run
+  `claude plugin validate --strict --profile directory .` and work through
   https://claude.com/docs/plugins/pre-submission-checklist. The portal applies
-  checks the CLI does not.
+  checks the CLI does not (a safety scan and a policy review).
+- The full audit, item by item, with paste-ready portal entries:
+  [docs/submission/claude-directory-checklist.md](submission/claude-directory-checklist.md).
 
 | Field | Value |
 | --- | --- |
 | Name | `templategate` |
+| Display name | `TemplateGate` (`displayName`) |
+| Icon | `./assets/logo.svg` (`icon`; also shown at the top of the README) |
 | Version | from `.claude-plugin/plugin.json` |
 | Description | from `.claude-plugin/plugin.json` |
 | Author | TemplateGate contributors |
@@ -56,7 +66,14 @@ python tools/build_plugin_zip.py                    # dist/templategate-plugin-<
 | Homepage / repository | https://github.com/kousunh/TemplateGate |
 | Documentation | https://github.com/kousunh/TemplateGate#for-ai-agents |
 | Support | https://github.com/kousunh/TemplateGate/issues |
+| Privacy policy | https://github.com/kousunh/TemplateGate#privacy (`privacyPolicyUrl`) |
 | Components | 2 skills; no hooks, MCP servers, commands or agents |
+
+The skills install nothing: when the CLI is missing they stop and ask the
+user to run `pip install templategate==<version>`. The pinned version in both
+`SKILL.md` files must match `pyproject.toml` (the tests enforce it), so bump
+it with every release. No `network.hosts` is declared, since the plugin
+itself reaches no host.
 
 ## OpenAI plugin directory (ChatGPT and Codex)
 
