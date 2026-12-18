@@ -9,8 +9,8 @@ description: >-
   Not an automatic step after an edit, and not for making the edit itself.
 license: MIT
 compatibility: >-
-  Requires the templategate CLI with the review command (Python 3.10+) and a
-  shell to run it.
+  Requires the templategate CLI 0.3.1 or later, installed by the user beforehand
+  (Python 3.10+, `pip install templategate==0.3.1`), and a shell to run it.
 ---
 
 # Show what changed in an Office document (TemplateGate)
@@ -22,15 +22,16 @@ review copy unasked after every edit.
 ## 1. Check the command
 
 ```bash
-templategate review --help
+templategate --version
 ```
 
-- `templategate` not found: install it with `pip install templategate`.
-- `invalid choice: 'review'`: the installed version is too old (`review`
-  arrived in 0.2.0). Run `pip install --upgrade "templategate>=0.2"`.
+Accept the version pinned below or any newer version. If the CLI is missing
+or older, stop. Do not install or upgrade packages yourself. Ask the user to
+run `pip install templategate==0.3.1`. After they confirm, rerun
+`templategate --version`. Continue only if you can verify that the installed
+version meets the minimum.
 
-Ask the user before installing or upgrading packages, and say what is
-missing if they decline.
+Then run `templategate review --help`. If it fails, stop and report the error.
 
 ## 2. Find both versions
 

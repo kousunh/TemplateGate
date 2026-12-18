@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-18
+
 ### Added
 
 - The repository root is a plugin for both Claude Code
@@ -17,6 +19,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   listing fields and the steps that stay manual.
 - Packaging tests pin both skills and their references, both manifests and
   marketplaces, matching versions, and the ZIP's contents byte for byte.
+- Claude plugin directory listing fields: `displayName`, `icon`
+  (`assets/logo.svg`, now also shown at the top of the README) and
+  `privacyPolicyUrl`; the Codex manifest gains `interface.privacyPolicyURL`.
+  Both point to the new README "Privacy" section.
+- The README's "For AI agents" section states what the plugin runs and
+  sends (only the local CLI; nothing leaves the machine) and gives three
+  example prompts.
+- `docs/submission/claude-directory-checklist.md`: pre-submission audit
+  against the Claude plugin directory requirements, and
+  `docs/submission/openai-directory-checklist.md` for the OpenAI directory.
+- `interface.brandColor` in the Codex manifest, and `assets/logo-512.png` as a
+  spare PNG icon.
+- `.gitattributes` `eol=lf` rules for the files copied byte for byte into the
+  upload ZIP, with a test that checks they stay LF.
+- `docs/plugin-submission.md` describes an isolated install check (a fresh
+  environment) for the pinned CLI version.
 
 ### Changed
 
@@ -25,8 +43,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copy. Vendoring instructions now copy from `.agents/skills/`.
 - The Claude marketplace entry no longer lists the skills or sets
   `strict: false`; the plugin manifest declares them.
-- The skills ask before installing the CLI and no longer suggest installing
-  from the moving `main` branch.
+- The skills no longer install anything themselves. If the CLI is missing
+  (or too old), they stop and ask the user to run
+  `pip install templategate==0.3.1` (`templategate[xls]==0.3.1` for `.xls`).
+  The pin replaces the unpinned `pip install` / `pipx install` and the
+  `templategate>=0.2` range, and tests keep it equal to the package version.
+  They never suggest installing from the moving `main` branch.
 
 ## [0.3.0] - 2026-12-17
 
@@ -262,7 +284,8 @@ Initial release.
 - GitHub Action in `action/` and an agent skill in
   `skills/office-document-regression/`.
 
-[Unreleased]: https://github.com/kousunh/TemplateGate/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kousunh/TemplateGate/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/kousunh/TemplateGate/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kousunh/TemplateGate/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kousunh/TemplateGate/compare/v0.1.3...v0.2.0
 [0.1.0]: https://github.com/kousunh/TemplateGate/releases/tag/v0.1.0

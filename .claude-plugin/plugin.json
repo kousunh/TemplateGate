@@ -1,6 +1,7 @@
 {
   "name": "templategate",
-  "version": "0.3.0",
+  "displayName": "TemplateGate",
+  "version": "0.3.1",
   "description": "Edit existing .xlsx/.xlsm/.xls/.docx files on a copy and verify them with templategate check before delivering; on request, show what changed in a marked review copy",
   "author": {
     "name": "TemplateGate contributors",
@@ -12,5 +13,7 @@
   "keywords": ["excel", "word", "office", "policy-as-code", "regression"],
   "skills": "./.agents/skills/",
   "documentationUrl": "https://github.com/kousunh/TemplateGate#for-ai-agents",
-  "supportUrl": "https://github.com/kousunh/TemplateGate/issues"
+  "supportUrl": "https://github.com/kousunh/TemplateGate/issues",
+  "icon": "./assets/logo.svg",
+  "privacyPolicyUrl": "https://github.com/kousunh/TemplateGate#privacy"
 }

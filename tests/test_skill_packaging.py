@@ -17,6 +17,7 @@ the OpenAI ZIP is generated from it, so there is no second copy to drift.
 import importlib.util
 import json
 import re
+import shlex
 import subprocess
 import zipfile
 from pathlib import Path
@@ -149,6 +150,75 @@ def test_skills_do_not_install_from_a_moving_branch(path):
     assert "refs/heads/" not in text and "main.zip" not in text
 
 
+PIP_INSTALL = re.compile(
+    r"\bpip(?:\d+(?:\.\d+)*)?(?:\.exe)?\b[^`\n]*?[ \t]+install\b[^`\n]*"
+)
+PINNED = re.compile(r"templategate(?:\[xls\])?==(\d+\.\d+\.\d+)")
+
+
+def check_install_commands(text, version):
+    """Check single-line shell examples, including pip global options."""
+    assert not re.search(r"\bpipx\b", text)
+    commands = PIP_INSTALL.findall(text.replace("\\\n", " "))
+    assert commands, "expected a pip install example"
+    for command in commands:
+        try:
+            tokens = shlex.split(command, comments=True)
+        except ValueError as exc:
+            raise AssertionError(f"invalid quoting: {command}") from exc
+        assert "install" in tokens, command
+        args = tokens[tokens.index("install") + 1:]
+        assert len(args) == 1, command
+        pin = PINNED.fullmatch(args[0])
+        assert pin and pin.group(1) == version, command
+
+
+@pytest.mark.parametrize("command", [
+    "pip --quiet install 'templategate==1.2.3'",
+    'python -m pip --isolated install "templategate[xls]==1.2.3"',
+    "pip3 install templategate==1.2.3 # example",
+])
+def test_pinned_install_examples(command):
+    check_install_commands(command, "1.2.3")
+
+
+@pytest.mark.parametrize("command", [
+    "pip --quiet install templategate",
+    "pip --isolated install templategate",
+    "python -m pip install templategate",
+    "pip install templategate==1.2.2",
+    "pip install 'templategate>=1.2.3'",
+    "pip install --upgrade templategate==1.2.3",
+    "pip install templategate==1.2.3 other",
+    "pip install 'templategate==1.2.3",
+    'pip install templategate==1.2.3"',
+    "pipx install templategate==1.2.3",
+])
+def test_invalid_install_examples_are_not_hidden_by_a_valid_pin(command):
+    with pytest.raises(AssertionError):
+        check_install_commands(f"`pip install templategate==1.2.3`\n{command}", "1.2.3")
+
+
+@pytest.mark.parametrize("path", SKILLS, ids=lambda p: p.parent.name)
+def test_skill_install_hints_are_pinned_to_the_project_version(path):
+    """The skills tell the user what to install; the pin moves with releases."""
+    text = path.read_text(encoding="utf-8")
+    front, _ = split_skill(path)
+    minimum = f"Requires the templategate CLI {project_version()} or later"
+    assert front["compatibility"].startswith(minimum)
+    pins = PINNED.findall(text)
+    assert pins, "name the exact templategate version to install"
+    assert set(pins) == {project_version()}, "bump the SKILL.md pins on release"
+
+
+@pytest.mark.parametrize("path", SKILLS, ids=lambda p: p.parent.name)
+def test_skills_have_no_unpinned_pip_install(path):
+    """Every ``pip install`` names exactly one ``templategate==x.y.z``; no
+    ranges, no ``--upgrade``, no pipx and nothing else."""
+    text = path.read_text(encoding="utf-8")
+    check_install_commands(text, project_version())
+
+
 # --- manifests -------------------------------------------------------------
 
 def check_common_manifest(data):
@@ -170,6 +240,16 @@ def test_the_claude_plugin_manifest():
     for key in ("documentationUrl", "supportUrl"):
         assert data[key].startswith("https://")
     assert "hooks" not in data and "mcpServers" not in data
+    assert data["privacyPolicyUrl"] == PRIVACY_URL
+
+
+PRIVACY_URL = "https://github.com/kousunh/TemplateGate#privacy"
+
+
+def test_the_privacy_link_has_a_readme_section():
+    """The directory follows privacyPolicyUrl, so the anchor must exist."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert re.search(r"^## Privacy$", readme, re.M)
 
 
 def test_the_claude_marketplace_defers_to_the_plugin_manifest():
@@ -201,10 +281,18 @@ def test_the_codex_plugin_manifest():
     assert all(0 < len(p) <= 128 and "\n" not in p for p in prompts)
     for key in ("composerIcon", "logo"):
         assert ui[key].startswith("./") and (ROOT / ui[key]).is_file()
+    assert ui["privacyPolicyURL"] == PRIVACY_URL
     for key in ("websiteURL", "supportURL"):
         assert ui[key].startswith("https://")
     # Skills-only: no MCP server, app or lifecycle hook to review.
     assert not {"mcpServers", "hooks", "apps"} & data.keys()
+
+
+def test_codex_requires_local_execution_in_repository_and_zip(plugin_zip):
+    assert load(CODEX_PLUGIN)["requires_local_executor"] is True
+    with zipfile.ZipFile(plugin_zip) as zf:
+        manifest = json.loads(zf.read(".codex-plugin/plugin.json"))
+    assert manifest["requires_local_executor"] is True
 
 
 def test_the_claude_and_codex_manifests_agree():
@@ -292,6 +380,13 @@ def test_zip_contents_match_the_repository_byte_for_byte(plugin_zip):
     assert manifest.pop("skills") == "./skills/"
     repo.pop("skills")
     assert manifest == repo
+
+
+def test_zip_text_uses_lf_even_on_windows(plugin_zip):
+    with zipfile.ZipFile(plugin_zip) as zf:
+        for name in zf.namelist():
+            if name == "LICENSE" or name.endswith((".md", ".svg", ".json")):
+                assert b"\r\n" not in zf.read(name), name
 
 
 def test_the_zip_build_is_reproducible(plugin_zip, tmp_path):
