@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Every text rule in `.gitattributes` now sets `eol=lf`. The Claude plugin
+  directory rejects a line-ending rule without it.
+
 ## [0.3.1] - 2026-12-18
 
 ### Added

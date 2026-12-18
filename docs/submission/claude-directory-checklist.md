@@ -87,6 +87,7 @@ policy review that the CLI does not [CHK].
 | L-5 | No `.DS_Store` / `Thumbs.db` / `desktop.ini` / `__MACOSX` [CHK] | PASS | None tracked |
 | L-6 | Names valid on Windows and macOS; folder names `[A-Za-z0-9._-]` [CHK] | PASS | |
 | L-7 | No `export-ignore` or `export-subst` in any `.gitattributes` [CHK] | PASS | Only `text`/`binary` attributes |
+| L-7a | Every line-ending rule in `.gitattributes` sets `eol=lf` (found by the portal's validation, which rejected `v0.3.1`) | PASS | `test_gitattributes_text_rules_set_lf` |
 | L-8 | Repo < 50 MiB archived, < 10,000 entries, each file < 5 MiB [CHK] | PASS | `git archive` ≈ 0.9 MB, 93 tracked files, largest < 256 KiB |
 | L-9 | Each non-image file < 256 KiB; ≤ 512 files; only text, images and fonts (no other binaries) [CHK] | PASS | Text files (`.py`, `.md`, `.yml`, `.json`, `.svg`, ...) plus one binary image, `assets/logo-512.png`; images (PNG, SVG) are allowed [CHK], so the PNG is not a binary-file problem. Office fixtures are generated at test time, not committed |
 | L-10 | Readable source, not minified or packed [CHK] | PASS | |

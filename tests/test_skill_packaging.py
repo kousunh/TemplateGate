@@ -389,6 +389,15 @@ def test_zip_text_uses_lf_even_on_windows(plugin_zip):
                 assert b"\r\n" not in zf.read(name), name
 
 
+def test_gitattributes_text_rules_set_lf():
+    """The Claude directory rejects a line-ending rule without eol=lf."""
+    lines = (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
+    rules = [line.split() for line in lines if line.strip() and not line.startswith("#")]
+    for pattern, *attributes in rules:
+        if any(a.split("=")[0] in {"text", "eol", "crlf"} for a in attributes):
+            assert "eol=lf" in attributes, f"{pattern} needs eol=lf"
+
+
 def test_the_zip_build_is_reproducible(plugin_zip, tmp_path):
     again = builder().build(tmp_path / "again.zip")
     assert again.read_bytes() == plugin_zip.read_bytes()
