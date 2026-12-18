@@ -41,11 +41,11 @@ python fixtures/generate.py    # writes to fixtures/generated/ (git-ignored)
 
 ## Agent skills and plugins
 
-The skills live only in `.agents/skills/`; both plugin manifests point
-there. Do not add a `skills/` copy, a `.codex/` folder or symlinks — the
-packaging tests reject them. On a release, bump the version in
-`pyproject.toml`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`
-together. See [docs/plugin-submission.md](docs/plugin-submission.md).
+The plugin is the folder `plugins/templategate/`, and the skills live only in
+its `skills/`. Do not add another copy, a `.codex/` folder, symlinks or any
+program code there — the packaging tests reject them. On a release, bump the
+version in `pyproject.toml` and in the folder's `.claude-plugin/plugin.json`
+and `.codex-plugin/plugin.json` together. See [docs/plugin-submission.md](docs/plugin-submission.md).
 
 ## Scope
 

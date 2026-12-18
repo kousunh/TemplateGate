@@ -1,6 +1,6 @@
 # TemplateGate
 
-![TemplateGate logo](assets/logo.svg)
+![TemplateGate logo](plugins/templategate/assets/logo.svg)
 
 **English** | [日本語](README.ja.md)
 
@@ -642,7 +642,7 @@ print(copy.path, len(copy.changes))
 
 ## For AI agents
 
-The `.agents/skills/` directory contains two agent skills:
+The `plugins/templategate/skills/` directory contains two agent skills:
 
 - `office-document-regression` teaches an agent the safe workflow: edit a
   copy, run `templategate check`, interpret the JSON report, and **never**
@@ -682,9 +682,9 @@ Example prompts:
    `contract.policy.yaml`."
 3. "Show me what changed between these two Word documents."
 
-The repository root is also a plugin for both Claude Code
+`plugins/templategate/` is a plugin for both Claude Code
 (`.claude-plugin/plugin.json`) and Codex (`.codex-plugin/plugin.json`).
-Both manifests point at the same `.agents/skills/`, so there is one copy of
+Both manifests point at the same `skills/`, so there is one copy of
 each skill. Install it as a plugin **or** copy the skill folders, not both,
 or the agent sees each skill twice.
 
@@ -710,18 +710,18 @@ or the agent sees each skill twice.
   ```bash
   git clone https://github.com/kousunh/TemplateGate.git
   mkdir -p <your-project>/.claude/skills
-  cp -r TemplateGate/.agents/skills/* <your-project>/.claude/skills/
+  cp -r TemplateGate/plugins/templategate/skills/* <your-project>/.claude/skills/
   ```
 
 - **Codex** — the repository carries a Codex plugin marketplace
-  (`.agents/plugins/marketplace.json`) for the plugin at its root. To use the
+  (`.agents/plugins/marketplace.json`) for that plugin. To use the
   skills without the plugin, copy them into `.agents/skills/` in your
   project (auto-discovered from the working directory up to the repo root),
   or `~/.agents/skills/` for every project:
 
   ```bash
   mkdir -p <your-project>/.agents/skills
-  cp -r TemplateGate/.agents/skills/* <your-project>/.agents/skills/
+  cp -r TemplateGate/plugins/templategate/skills/* <your-project>/.agents/skills/
   ```
 
 - **ChatGPT / ChatGPT Work** — add the skill folders through the Skills
@@ -743,7 +743,7 @@ repository itself, next to the baseline and the policy:
 
 ```bash
 mkdir -p <your-docs-repo>/.agents/skills
-cp -r TemplateGate/.agents/skills/* <your-docs-repo>/.agents/skills/
+cp -r TemplateGate/plugins/templategate/skills/* <your-docs-repo>/.agents/skills/
 ```
 
 `.agents/skills/` is the vendor-neutral location. Anyone who opens that

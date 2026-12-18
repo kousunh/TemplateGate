@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "templategate",
-      "source": "./",
+      "source": "./plugins/templategate",
       "description": "Edit existing .xlsx/.xlsm/.xls/.docx files on a copy and verify them with templategate check before delivering; on request, show what changed in a marked review copy",
       "category": "productivity"
     }

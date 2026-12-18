@@ -1,11 +1,7 @@
 """Build the plugin ZIP that is uploaded to the OpenAI plugin directory.
 
-The skills live once, in ``.agents/skills/`` (where Codex discovers repository
-skills and where both plugin manifests point).  OpenAI's upload validator only
-accepts a root ``skills/`` directory named by the string ``"./skills/"``, so
-the archive maps ``.agents/skills/<name>/...`` to ``skills/<name>/...`` and
-rewrites that one manifest field.  Every other byte comes from the repository
-unchanged.
+The archive is the plugin folder, ``plugins/templategate/``, without the
+Claude manifest.  Every byte comes from the repository unchanged.
 
 The archive is reproducible: entries are sorted, timestamps fixed and
 permissions normalized, so building twice gives the same bytes.
@@ -21,13 +17,13 @@ import json
 import subprocess
 import sys
 import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILLS_SOURCE = ".agents/skills"
-SKILLS_IN_ZIP = "skills"
+PLUGIN = "plugins/templategate"
+SKILLS = "skills"
 MANIFEST = ".codex-plugin/plugin.json"
-# Files copied as-is besides the skills and the manifest.
+# Files shipped besides the skills and the manifest.
 EXTRA_FILES = ("LICENSE", "README.md", "assets/logo.svg")
 # Never shipped even if they turn up under a skill directory.
 SKIP_NAMES = {"__pycache__", ".DS_Store", "Thumbs.db"}
@@ -38,7 +34,7 @@ def _tracked(root: Path) -> set[str] | None:
     """Git-tracked paths under the skills tree, or None outside a checkout."""
     try:
         out = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z", "--", SKILLS_SOURCE],
+            ["git", "-C", str(root), "ls-files", "-z", "--", f"{PLUGIN}/{SKILLS}"],
             capture_output=True, check=True,
         ).stdout
     except (OSError, subprocess.CalledProcessError):
@@ -47,7 +43,7 @@ def _tracked(root: Path) -> set[str] | None:
 
 
 def _skill_files(root: Path) -> list[Path]:
-    base = root / SKILLS_SOURCE
+    base = root / PLUGIN / SKILLS
     if base.is_symlink():
         raise ValueError(f"symlink not allowed in a plugin archive: {base}")
     tracked = _tracked(root)
@@ -62,33 +58,25 @@ def _skill_files(root: Path) -> list[Path]:
             posix = path.relative_to(root).as_posix()
             if tracked is not None and posix not in tracked:
                 # Stray notes or drafts must not ship by accident.
-                raise ValueError(f"untracked file under {SKILLS_SOURCE}: {posix}")
+                raise ValueError(f"untracked file under {PLUGIN}/{SKILLS}: {posix}")
             files.append(path)
     return files
 
 
-def zip_manifest(root: Path = ROOT) -> dict:
-    """The Codex manifest as it appears inside the archive."""
-    data = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
-    if data.get("skills") != f"./{SKILLS_SOURCE}/":
-        raise ValueError(f"{MANIFEST} must point skills at ./{SKILLS_SOURCE}/")
-    data["skills"] = f"./{SKILLS_IN_ZIP}/"
-    return data
-
-
 def entries(root: Path = ROOT) -> dict[str, bytes]:
     """Archive path -> content, in archive order."""
-    out: dict[str, bytes] = {}
-    manifest = zip_manifest(root)
-    out[MANIFEST] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    base = root / SKILLS_SOURCE
+    plugin = root / PLUGIN
+    manifest = (plugin / MANIFEST).read_bytes()
+    if json.loads(manifest).get("skills") != f"./{SKILLS}/":
+        # The only value OpenAI's upload validator accepts.
+        raise ValueError(f"{MANIFEST} must point skills at ./{SKILLS}/")
+    out = {MANIFEST: manifest}
     for path in _skill_files(root):
-        rel = PurePosixPath(SKILLS_IN_ZIP, *path.relative_to(base).parts)
-        out[str(rel)] = path.read_bytes()
+        out[path.relative_to(plugin).as_posix()] = path.read_bytes()
     for name in EXTRA_FILES:
-        if (root / name).is_symlink():
+        if (plugin / name).is_symlink():
             raise ValueError(f"symlink not allowed in a plugin archive: {name}")
-        out[name] = (root / name).read_bytes()
+        out[name] = (plugin / name).read_bytes()
     return out
 
 
@@ -105,7 +93,7 @@ def build(output: Path, root: Path = ROOT) -> Path:
 
 
 def default_output(root: Path = ROOT) -> Path:
-    version = json.loads((root / MANIFEST).read_text(encoding="utf-8"))["version"]
+    version = json.loads((root / PLUGIN / MANIFEST).read_text(encoding="utf-8"))["version"]
     return root / "dist" / f"templategate-plugin-{version}.zip"
 
 

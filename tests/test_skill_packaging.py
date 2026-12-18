@@ -10,8 +10,10 @@ format and upload rules (https://developers.openai.com/plugins/build/plugins,
 https://developers.openai.com/plugins/deploy/submission) that a loader or
 validator would reject.
 
-The skills exist once, in ``.agents/skills/``; both manifests point there and
-the OpenAI ZIP is generated from it, so there is no second copy to drift.
+The plugin is the folder ``plugins/templategate/``, not the repository root: the
+Claude directory refuses a plugin folder that holds program code unless the
+organization is Verified.  The skills exist once, in that folder, and the OpenAI
+ZIP is generated from it, so there is no second copy to drift.
 """
 
 import importlib.util
@@ -26,12 +28,13 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).parent.parent
-SKILLS_DIR = ROOT / ".agents" / "skills"
+PLUGIN = ROOT / "plugins" / "templategate"
+SKILLS_DIR = PLUGIN / "skills"
 SKILLS = sorted(SKILLS_DIR.glob("*/SKILL.md"))
 EXPECTED_SKILLS = {"office-document-regression", "show-office-changes"}
-CLAUDE_PLUGIN = ROOT / ".claude-plugin" / "plugin.json"
+CLAUDE_PLUGIN = PLUGIN / ".claude-plugin" / "plugin.json"
 CLAUDE_MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
-CODEX_PLUGIN = ROOT / ".codex-plugin" / "plugin.json"
+CODEX_PLUGIN = PLUGIN / ".codex-plugin" / "plugin.json"
 CODEX_MARKETPLACE = ROOT / ".agents" / "plugins" / "marketplace.json"
 COMPONENT_KEYS = {"commands", "agents", "skills", "hooks", "mcpServers",
                   "lspServers", "outputStyles", "themes"}
@@ -83,13 +86,13 @@ def tracked_files():
 
 
 def test_there_is_one_copy_of_the_skills():
-    """No legacy ``skills/`` tree or ``.codex/`` folder to drift from.
+    """No root ``skills/`` or ``.agents/skills/`` tree or ``.codex/`` folder to drift from.
 
     Checked on tracked files: a sandbox or the user's own setup may put an
     untracked ``.codex/`` next to the checkout, and that never ships.
     """
     for path in tracked_files():
-        assert not path.startswith(("skills/", ".codex/", ".claude/skills/")), path
+        assert not path.startswith(("skills/", ".codex/", ".claude/skills/", ".agents/skills/")), path
 
 
 def test_no_symlinks_in_the_skills():
@@ -219,6 +222,27 @@ def test_skills_have_no_unpinned_pip_install(path):
     check_install_commands(text, project_version())
 
 
+# --- the plugin folder -----------------------------------------------------
+
+def test_the_plugin_folder_holds_no_code():
+    """The Claude directory takes code only from Verified organizations."""
+    files = {path.removeprefix("plugins/templategate/") for path in tracked_files()
+             if path.startswith("plugins/templategate/")}
+    assert files == {
+        ".claude-plugin/plugin.json", ".codex-plugin/plugin.json",
+        "LICENSE", "README.md", "assets/logo.svg",
+        "skills/office-document-regression/SKILL.md",
+        "skills/office-document-regression/references/mixed-editors.md",
+        "skills/office-document-regression/references/reading-the-report.md",
+        "skills/show-office-changes/SKILL.md",
+    }
+
+
+def test_the_plugin_license_matches_the_repository():
+    assert (PLUGIN / "LICENSE").read_text(encoding="utf-8") == (
+        ROOT / "LICENSE").read_text(encoding="utf-8")
+
+
 # --- manifests -------------------------------------------------------------
 
 def check_common_manifest(data):
@@ -230,8 +254,8 @@ def check_common_manifest(data):
     assert 0 < len(data["author"]["name"]) <= 120
     assert data["license"] == "MIT"
     assert data["homepage"].startswith("https://")
-    assert data["skills"] == "./.agents/skills/"
-    assert (ROOT / data["skills"]).is_dir()
+    assert data["skills"] == "./skills/"
+    assert (PLUGIN / data["skills"]).is_dir()
 
 
 def test_the_claude_plugin_manifest():
@@ -259,7 +283,7 @@ def test_the_claude_marketplace_defers_to_the_plugin_manifest():
     assert data["name"] == "templategate" and data["owner"]["name"]
     [entry] = data["plugins"]
     assert entry["name"] == load(CLAUDE_PLUGIN)["name"]
-    assert entry["source"] == "./"
+    assert entry["source"] == "./plugins/templategate"
     assert "strict" not in entry
     assert not COMPONENT_KEYS & entry.keys()
     assert "version" not in entry, "the version lives in plugin.json only"
@@ -280,7 +304,7 @@ def test_the_codex_plugin_manifest():
     assert len(prompts) <= 3 and len(set(prompts)) == len(prompts)
     assert all(0 < len(p) <= 128 and "\n" not in p for p in prompts)
     for key in ("composerIcon", "logo"):
-        assert ui[key].startswith("./") and (ROOT / ui[key]).is_file()
+        assert ui[key].startswith("./") and (PLUGIN / ui[key]).is_file()
     assert ui["privacyPolicyURL"] == PRIVACY_URL
     for key in ("websiteURL", "supportURL"):
         assert ui[key].startswith("https://")
@@ -307,7 +331,7 @@ def test_the_codex_marketplace():
     assert data["name"] and data["interface"]["displayName"]
     [entry] = data["plugins"]
     assert entry["name"] == load(CODEX_PLUGIN)["name"]
-    assert entry["source"] == {"source": "local", "path": "./"}
+    assert entry["source"] == {"source": "local", "path": "./plugins/templategate"}
     assert entry["policy"]["installation"] == "AVAILABLE"
     assert entry["policy"]["authentication"] == "ON_INSTALL"
     assert entry["category"] == "Productivity"
@@ -371,15 +395,9 @@ def test_zip_contents_match_the_repository_byte_for_byte(plugin_zip):
             if path.is_file():
                 arc = "skills/" + path.relative_to(SKILLS_DIR).as_posix()
                 assert zf.read(arc) == path.read_bytes(), arc
-        for name in ("LICENSE", "README.md", "assets/logo.svg"):
-            assert zf.read(name) == (ROOT / name).read_bytes()
-        manifest = json.loads(zf.read(".codex-plugin/plugin.json"))
-    repo = load(CODEX_PLUGIN)
-    # OpenAI's validator wants the single string "./skills/" pointing at a
-    # root skills/ directory; that is the only field the archive changes.
-    assert manifest.pop("skills") == "./skills/"
-    repo.pop("skills")
-    assert manifest == repo
+        for name in (".codex-plugin/plugin.json", "LICENSE", "README.md",
+                     "assets/logo.svg"):
+            assert zf.read(name) == (PLUGIN / name).read_bytes()
 
 
 def test_zip_text_uses_lf_even_on_windows(plugin_zip):

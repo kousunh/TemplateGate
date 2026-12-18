@@ -1,5 +1,12 @@
 # Claude plugin directory: pre-submission audit
 
+> **Layout change after this audit.** The portal's validation refused the
+> repository root as the plugin folder: it holds program code, which the
+> directory accepts only from Verified organizations. The plugin now lives in
+> `plugins/templategate/`. Paths below that start at `.claude-plugin/plugin.json`,
+> `.codex-plugin/`, `.agents/skills/` or `assets/logo.svg` describe the audited
+> layout; see [plugin-submission.md](../plugin-submission.md) for the current one.
+
 Audit of `kousunh/TemplateGate`, now integrated on `integrate/plugin-submission`
 (the earlier audit and fix branches are merged into it), against the official
 requirements as published on 2026-12-18. Nothing has been submitted, tagged or

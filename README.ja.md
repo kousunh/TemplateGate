@@ -1,6 +1,6 @@
 # TemplateGate
 
-![TemplateGate logo](assets/logo.svg)
+![TemplateGate logo](plugins/templategate/assets/logo.svg)
 
 [English](README.md) | **日本語**
 
@@ -640,7 +640,7 @@ print(copy.path, len(copy.changes))
 
 ## AIエージェント向け
 
-`.agents/skills/` に Agent Skill が2つ入っています。
+`plugins/templategate/skills/` に Agent Skill が2つ入っています。
 
 - `office-document-regression` — 「コピーを編集 → `templategate check` を
   実行 → JSONレポートを解釈 → **FAILを通すためにポリシーを書き換えることは
@@ -678,9 +678,9 @@ CLI が見つからない、または古ければ作業を止め、プラグイ�
 2. 「この Word の契約書テンプレートに日付を記入して、`contract.policy.yaml` で検証して」
 3. 「この2つの Word 文書で何が変わったか見せて」
 
-リポジトリのルートは Claude Code(`.claude-plugin/plugin.json`)と
-Codex(`.codex-plugin/plugin.json`)両方のプラグインでもあります。
-どちらのマニフェストも同じ `.agents/skills/` を指すので、スキルの実体は
+`plugins/templategate/` は Claude Code(`.claude-plugin/plugin.json`)と
+Codex(`.codex-plugin/plugin.json`)両方のプラグインです。
+どちらのマニフェストも同じ `skills/` を指すので、スキルの実体は
 1つだけです。プラグインとして入れるか、スキルフォルダをコピーするかの
 **どちらか一方**にしてください。両方だと同じスキルが2つ見えます。
 
@@ -706,10 +706,10 @@ Codex(`.codex-plugin/plugin.json`)両方のプラグインでもあります。
   ```bash
   git clone https://github.com/kousunh/TemplateGate.git
   mkdir -p <プロジェクト>/.claude/skills
-  cp -r TemplateGate/.agents/skills/* <プロジェクト>/.claude/skills/
+  cp -r TemplateGate/plugins/templategate/skills/* <プロジェクト>/.claude/skills/
   ```
 
-- **Codex** — このリポジトリには、ルートのプラグインを載せた Codex 用
+- **Codex** — このリポジトリには、このプラグインを載せた Codex 用
   マーケットプレイス(`.agents/plugins/marketplace.json`)があります。
   プラグインを使わない場合は、プロジェクトの `.agents/skills/`(作業
   ディレクトリからリポジトリルートまで自動走査されます。全プロジェクトで
@@ -717,7 +717,7 @@ Codex(`.codex-plugin/plugin.json`)両方のプラグインでもあります。
 
   ```bash
   mkdir -p <プロジェクト>/.agents/skills
-  cp -r TemplateGate/.agents/skills/* <プロジェクト>/.agents/skills/
+  cp -r TemplateGate/plugins/templategate/skills/* <プロジェクト>/.agents/skills/
   ```
 
 - **ChatGPT / ChatGPT Work** — Skills 機能からスキルフォルダを追加します。
@@ -740,7 +740,7 @@ Codex(`.codex-plugin/plugin.json`)両方のプラグインでもあります。
 
 ```bash
 mkdir -p <文書リポジトリ>/.agents/skills
-cp -r TemplateGate/.agents/skills/* <文書リポジトリ>/.agents/skills/
+cp -r TemplateGate/plugins/templategate/skills/* <文書リポジトリ>/.agents/skills/
 ```
 
 `.agents/skills/` はベンダー中立の置き場所です。そのリポジトリを
