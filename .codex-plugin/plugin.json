@@ -14,7 +14,7 @@
   "interface": {
     "displayName": "TemplateGate",
     "shortDescription": "Safe Excel and Word edits",
-    "longDescription": "Two skills for existing Office documents. office-document-regression edits an .xlsx, .xlsm, .xls or .docx file on a copy and runs the templategate check against a policy before delivering it, so formulas, formatting, charts and everything outside the allowed edit stay intact; it never weakens the policy to make a failing check pass. show-office-changes writes a review copy with every change marked in place and listed, only when the user asks to see what changed. Both run the open-source templategate CLI (Python 3.10+) locally; no network service, MCP server or account is involved.",
+    "longDescription": "Two skills for existing Office documents. office-document-regression edits an .xlsx, .xlsm, .xls or .docx file on a copy and runs the templategate check against a policy before delivering it, so formulas, formatting, charts and everything outside the allowed edit stay intact; it never weakens the policy to make a failing check pass. show-office-changes writes a review copy with every change marked in place and listed, only when the user asks to see what changed. Both run the open-source templategate CLI (Python 3.10+) locally on the user's files; the plugin has no MCP server, collects no data and needs no account. The skills never install anything themselves: if the CLI is missing or too old, they stop and ask the user to install the pinned version from PyPI.",
     "developerName": "TemplateGate contributors",
     "category": "Productivity",
     "capabilities": [],
@@ -25,6 +25,7 @@
     "websiteURL": "https://github.com/kousunh/TemplateGate",
     "supportURL": "https://github.com/kousunh/TemplateGate/issues",
     "privacyPolicyURL": "https://github.com/kousunh/TemplateGate#privacy",
+    "brandColor": "#1f6f4a",
     "composerIcon": "./assets/logo.svg",
     "logo": "./assets/logo.svg"
   }
