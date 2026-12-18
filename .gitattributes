@@ -1,17 +1,14 @@
-# Normalize line endings
-* text=auto
+# Normalize line endings. The Claude plugin directory rejects a text rule without eol=lf.
+* text=auto eol=lf
 
-*.py text
-*.md text
-*.yml text
-*.yaml text
-*.toml text
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
 
 # The plugin ZIP copies these files byte for byte, even on Windows.
-/.agents/skills/**/*.md text eol=lf
-/LICENSE text eol=lf
-/README.md text eol=lf
-/assets/logo.svg text eol=lf
+/plugins/templategate/** text=auto eol=lf
 
 # Office documents are binary
 *.docx binary

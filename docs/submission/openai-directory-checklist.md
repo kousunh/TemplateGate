@@ -1,5 +1,12 @@
 # OpenAI plugin directory: submission checklist for `templategate`
 
+> **Layout change after this audit.** The portal's validation refused the
+> repository root as the plugin folder: it holds program code, which the
+> directory accepts only from Verified organizations. The plugin now lives in
+> `plugins/templategate/`. Paths below that start at `.claude-plugin/plugin.json`,
+> `.codex-plugin/`, `.agents/skills/` or `assets/logo.svg` describe the audited
+> layout; see [plugin-submission.md](../plugin-submission.md) for the current one.
+
 Updated on 2026-12-18 with the desktop-only decision for the planned
 0.3.1 submission. The audit ran when the manifest said 0.3.0; the release
 commit has since raised it to 0.3.1. Nothing has been

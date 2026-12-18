@@ -11,7 +11,7 @@
   "repository": "https://github.com/kousunh/TemplateGate",
   "license": "MIT",
   "keywords": ["excel", "word", "office", "policy-as-code", "regression"],
-  "skills": "./.agents/skills/",
+  "skills": "./skills/",
   "documentationUrl": "https://github.com/kousunh/TemplateGate#for-ai-agents",
   "supportUrl": "https://github.com/kousunh/TemplateGate/issues",
   "icon": "./assets/logo.svg",

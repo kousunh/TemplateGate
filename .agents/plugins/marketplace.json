@@ -8,7 +8,7 @@
       "name": "templategate",
       "source": {
         "source": "local",
-        "path": "./"
+        "path": "./plugins/templategate"
       },
       "policy": {
         "installation": "AVAILABLE",

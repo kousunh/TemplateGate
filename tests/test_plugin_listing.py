@@ -16,8 +16,9 @@ import struct
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-CLAUDE_PLUGIN = ROOT / ".claude-plugin" / "plugin.json"
-CODEX_PLUGIN = ROOT / ".codex-plugin" / "plugin.json"
+PLUGIN = ROOT / "plugins" / "templategate"
+CLAUDE_PLUGIN = PLUGIN / ".claude-plugin" / "plugin.json"
+CODEX_PLUGIN = PLUGIN / ".codex-plugin" / "plugin.json"
 PNG_FALLBACK = ROOT / "assets" / "logo-512.png"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -50,7 +51,7 @@ def test_contrast_ratio_matches_wcag_reference_values():
 def test_the_claude_icon_is_a_file_inside_the_plugin():
     icon = load(CLAUDE_PLUGIN)["icon"]
     assert icon.startswith("./") and ".." not in Path(icon).parts
-    assert (ROOT / icon).is_file()
+    assert (PLUGIN / icon).is_file()
 
 
 def test_both_manifests_show_the_same_display_name():

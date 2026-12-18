@@ -8,24 +8,27 @@ submitted automatically: an account owner submits through each portal.
 
 | Path | Read by | Purpose |
 | --- | --- | --- |
-| `.agents/skills/<name>/` | both plugins, Codex repo discovery | The only copy of each skill, with its `references/` |
-| `.claude-plugin/plugin.json` | Claude Code, Claude directory | Plugin manifest; `"skills": "./.agents/skills/"` |
-| `.claude-plugin/marketplace.json` | Claude Code `/plugin marketplace add` | Self-hosted marketplace; the plugin is the repo root (`"source": "./"`) |
-| `.codex-plugin/plugin.json` | Codex, OpenAI directory | Plugin manifest with the `interface` listing block |
-| `.agents/plugins/marketplace.json` | Codex repo marketplace | Lists the root plugin |
-| `assets/logo.svg` | Codex `interface.logo` / `composerIcon`, Claude `icon` | Square SVG icon (also shown in the README) |
+| `plugins/templategate/` | both plugins | The plugin folder: manifests, skills, its own `README.md`, `LICENSE` and icon, and no code |
+| `plugins/templategate/skills/<name>/` | both plugins | The only copy of each skill, with its `references/` |
+| `plugins/templategate/.claude-plugin/plugin.json` | Claude Code, Claude directory | Plugin manifest |
+| `plugins/templategate/.codex-plugin/plugin.json` | Codex, OpenAI directory | Plugin manifest with the `interface` listing block |
+| `.claude-plugin/marketplace.json` | Claude Code `/plugin marketplace add` | Self-hosted marketplace; points at the plugin folder |
+| `.agents/plugins/marketplace.json` | Codex repo marketplace | Points at the plugin folder |
+| `plugins/templategate/assets/logo.svg` | Codex `interface.logo` / `composerIcon`, Claude `icon` | Square SVG icon (also shown in the README) |
 | `assets/logo-512.png` | fallback only | Spare PNG for `icon` if a directory shows no SVG icon |
 | `tools/build_plugin_zip.py` | maintainers | Builds the OpenAI upload ZIP |
 
-There is no `skills/` copy and no `.codex/` folder, so there is nothing to
-keep in sync. `tests/test_skill_packaging.py` fails if a second copy, a
+The plugin is a subfolder because the Claude directory accepts program code
+only from Verified organizations, and the repository root holds the Python
+package. There is no second copy of the skills and no `.codex/` folder, so
+there is nothing to keep in sync. `tests/test_skill_packaging.py` fails if a second copy, a
 symlink, a version mismatch between `pyproject.toml` and either manifest, or
 a disagreement between the two manifests appears.
 
 ## Releasing a new version
 
-Bump `version` in `pyproject.toml`, `.claude-plugin/plugin.json` and
-`.codex-plugin/plugin.json` together, and also the pinned version in both
+Bump `version` in `pyproject.toml` and in both manifests under
+`plugins/templategate/` together, and also the pinned version in both
 `SKILL.md` files (`templategate==X.Y.Z` / `templategate[xls]==X.Y.Z` in the
 body and in `compatibility`). The tests enforce all of it. Claude Code pins
 installed plugins to `version`, so an unbumped release keeps users on cached
@@ -35,7 +38,7 @@ skills.
 
 ```bash
 python -m pytest -q tests/test_skill_packaging.py   # manifests, skills, ZIP
-claude plugin validate --strict --profile directory .   # Claude plugin at the root, directory checks
+claude plugin validate --strict --profile directory plugins/templategate   # Claude plugin, directory checks
 claude plugin validate --strict .claude-plugin/marketplace.json   # Claude marketplace
 python tools/build_plugin_zip.py                    # dist/templategate-plugin-<version>.zip
 ```
@@ -44,14 +47,12 @@ python tools/build_plugin_zip.py                    # dist/templategate-plugin-<
 
 - Portal: https://claude.ai/directory/manage (paid claude.ai plan; on Team /
   Enterprise an Owner, or a member granted the Directory permission).
-- Source: this GitHub repository, plugin folder = repository root (leave the
-  plugin path empty).
-- Branch or tag: **not `v0.3.0`**. That tag (and `v1`) predates the plugin
-  manifests, so `.claude-plugin/plugin.json` does not exist there and
-  validation fails. The plan is to submit with the `v0.3.1` tag once 0.3.1
-  is released with the manifests in it.
+- Source: this GitHub repository, plugin path `plugins/templategate`.
+- Branch or tag: **not `v0.3.0` or `v0.3.1`**. The first has no plugin
+  manifests; the second has the plugin at the repository root, which the
+  portal refuses. Use a tag whose commit has `plugins/templategate/`.
 - Before submitting, run
-  `claude plugin validate --strict --profile directory .` and work through
+  `claude plugin validate --strict --profile directory plugins/templategate` and work through
   https://claude.com/docs/plugins/pre-submission-checklist. The portal applies
   checks the CLI does not (a safety scan and a policy review).
 - The full audit, item by item, with paste-ready portal entries:
@@ -61,11 +62,11 @@ python tools/build_plugin_zip.py                    # dist/templategate-plugin-<
 | --- | --- |
 | Name | `templategate` |
 | Display name | `TemplateGate` (`displayName`) |
-| Icon | `./assets/logo.svg` (`icon`; also shown at the top of the README). The reference sets no icon format, so if the listing shows no icon, point `icon` at `./assets/logo-512.png` |
-| Version | from `.claude-plugin/plugin.json` |
-| Description | from `.claude-plugin/plugin.json` |
+| Icon | `./assets/logo.svg` (`icon`; also shown at the top of the README). The reference sets no icon format, so if the listing shows no icon, copy `assets/logo-512.png` into the plugin folder and point `icon` at it |
+| Version | from the Claude manifest |
+| Description | from the Claude manifest |
 | Author | TemplateGate contributors |
-| License | MIT (`LICENSE` at the root) |
+| License | MIT (`LICENSE` in the plugin folder, same text as the root) |
 | Homepage / repository | https://github.com/kousunh/TemplateGate |
 | Documentation | https://github.com/kousunh/TemplateGate#for-ai-agents |
 | Support | https://github.com/kousunh/TemplateGate/issues |
@@ -90,14 +91,11 @@ itself reaches no host.
 - Both skills call the user's local CLI, so the manifest and ZIP set
   `"requires_local_executor": true` for [desktop-only installation](https://developers.openai.com/plugins/deploy/desktop-only)
   (see [D5 for portal errors](submission/openai-directory-checklist.md#d5-execution-evidence)).
-- After the 0.3.1 bump, build `dist/templategate-plugin-0.3.1.zip` with
-  `python tools/build_plugin_zip.py`. The archive maps `.agents/skills/` to a
-  root `skills/` and sets the manifest's `skills` to `"./skills/"`, which is
-  the only layout the upload validator accepts. All other bytes are copied
-  unchanged, and the build is reproducible. It refuses symlinks and any
-  untracked file under `.agents/skills/`, so build from a clean checkout.
-- The archive's `README.md` is the repository README; its relative links
-  (Japanese README, examples, this file) point at files not in the archive.
+- Build `dist/templategate-plugin-<version>.zip` with
+  `python tools/build_plugin_zip.py`. The archive is the plugin folder without
+  the Claude manifest. All bytes are copied unchanged, and the build is
+  reproducible. It refuses symlinks and any untracked file under the plugin's
+  `skills/`, so build from a clean checkout.
 - Skills-only plugin: no MCP server, app or lifecycle hook, so no test
   cases, demo video or reviewer credentials are needed. The automated
   metadata and skill scans must pass after upload.
@@ -106,7 +104,7 @@ itself reaches no host.
 | --- | --- |
 | Display name | TemplateGate |
 | Short description | Safe Excel and Word edits |
-| Long description | `interface.longDescription` in `.codex-plugin/plugin.json` |
+| Long description | `interface.longDescription` in the Codex manifest |
 | Developer | The verified identity selected in the portal overrides `interface.developerName` (C4). |
 | Category | Productivity |
 | Website / support | GitHub repository / issues |

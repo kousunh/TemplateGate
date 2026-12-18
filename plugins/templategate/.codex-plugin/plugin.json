@@ -10,7 +10,7 @@
   "repository": "https://github.com/kousunh/TemplateGate",
   "license": "MIT",
   "keywords": ["excel", "word", "office", "policy-as-code", "regression"],
-  "skills": "./.agents/skills/",
+  "skills": "./skills/",
   "requires_local_executor": true,
   "interface": {
     "displayName": "TemplateGate",

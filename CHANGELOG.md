@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The plugin moved from the repository root to `plugins/templategate/`, with
+  its own README and licence copy, and the skills moved with it from
+  `.agents/skills/`. The Claude plugin directory refuses a plugin folder that
+  holds program code unless the organization is Verified. Both marketplaces
+  point at the new folder; vendoring instructions now copy from
+  `plugins/templategate/skills/`. The CLI and the Python package are unchanged.
+
+### Fixed
+
+- Every text rule in `.gitattributes` now sets `eol=lf`. The Claude plugin
+  directory rejects a line-ending rule without it.
+
 ## [0.3.1] - 2026-12-18
 
 ### Added
