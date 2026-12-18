@@ -17,6 +17,7 @@ the OpenAI ZIP is generated from it, so there is no second copy to drift.
 import importlib.util
 import json
 import re
+import shlex
 import subprocess
 import zipfile
 from pathlib import Path
@@ -149,14 +150,62 @@ def test_skills_do_not_install_from_a_moving_branch(path):
     assert "refs/heads/" not in text and "main.zip" not in text
 
 
-PIP_INSTALL = re.compile(r"pip\S*\s+install\b[^`\n]*")
-PINNED = re.compile(r'"?templategate(?:\[[a-z,]+\])?==(\d+\.\d+\.\d+)"?')
+PIP_INSTALL = re.compile(
+    r"\bpip(?:\d+(?:\.\d+)*)?(?:\.exe)?\b[^`\n]*?[ \t]+install\b[^`\n]*"
+)
+PINNED = re.compile(r"templategate(?:\[xls\])?==(\d+\.\d+\.\d+)")
+
+
+def check_install_commands(text, version):
+    """Check single-line shell examples, including pip global options."""
+    assert not re.search(r"\bpipx\b", text)
+    commands = PIP_INSTALL.findall(text.replace("\\\n", " "))
+    assert commands, "expected a pip install example"
+    for command in commands:
+        try:
+            tokens = shlex.split(command, comments=True)
+        except ValueError as exc:
+            raise AssertionError(f"invalid quoting: {command}") from exc
+        assert "install" in tokens, command
+        args = tokens[tokens.index("install") + 1:]
+        assert len(args) == 1, command
+        pin = PINNED.fullmatch(args[0])
+        assert pin and pin.group(1) == version, command
+
+
+@pytest.mark.parametrize("command", [
+    "pip --quiet install 'templategate==1.2.3'",
+    'python -m pip --isolated install "templategate[xls]==1.2.3"',
+    "pip3 install templategate==1.2.3 # example",
+])
+def test_pinned_install_examples(command):
+    check_install_commands(command, "1.2.3")
+
+
+@pytest.mark.parametrize("command", [
+    "pip --quiet install templategate",
+    "pip --isolated install templategate",
+    "python -m pip install templategate",
+    "pip install templategate==1.2.2",
+    "pip install 'templategate>=1.2.3'",
+    "pip install --upgrade templategate==1.2.3",
+    "pip install templategate==1.2.3 other",
+    "pip install 'templategate==1.2.3",
+    'pip install templategate==1.2.3"',
+    "pipx install templategate==1.2.3",
+])
+def test_invalid_install_examples_are_not_hidden_by_a_valid_pin(command):
+    with pytest.raises(AssertionError):
+        check_install_commands(f"`pip install templategate==1.2.3`\n{command}", "1.2.3")
 
 
 @pytest.mark.parametrize("path", SKILLS, ids=lambda p: p.parent.name)
 def test_skill_install_hints_are_pinned_to_the_project_version(path):
     """The skills tell the user what to install; the pin moves with releases."""
     text = path.read_text(encoding="utf-8")
+    front, _ = split_skill(path)
+    minimum = f"Requires the templategate CLI {project_version()} or later"
+    assert front["compatibility"].startswith(minimum)
     pins = PINNED.findall(text)
     assert pins, "name the exact templategate version to install"
     assert set(pins) == {project_version()}, "bump the SKILL.md pins on release"
@@ -167,12 +216,7 @@ def test_skills_have_no_unpinned_pip_install(path):
     """Every ``pip install`` names exactly one ``templategate==x.y.z``; no
     ranges, no ``--upgrade``, no pipx and nothing else."""
     text = path.read_text(encoding="utf-8")
-    assert "pipx" not in text
-    commands = PIP_INSTALL.findall(text)
-    assert commands
-    for command in commands:
-        args = command.split()[2:]
-        assert len(args) == 1 and PINNED.fullmatch(args[0]), command
+    check_install_commands(text, project_version())
 
 
 # --- manifests -------------------------------------------------------------
