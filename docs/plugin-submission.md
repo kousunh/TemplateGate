@@ -77,10 +77,18 @@ itself reaches no host.
 
 ## OpenAI plugin directory (ChatGPT and Codex)
 
-- Portal: https://platform.openai.com/plugins → "Upload new or existing
-  plugin" (org owner, or a member with Apps Management Write; verified
-  developer identity required).
-- Upload: `dist/templategate-plugin-<version>.zip` from
+- Review the [submission checklist](submission/openai-directory-checklist.md)
+  and [OpenAI submission instructions](https://developers.openai.com/plugins/deploy/submission).
+  Use [the portal](https://platform.openai.com/plugins) with a verified
+  developer identity and organization owner or Apps Management Write access.
+- Before submission, verify the [privacy policy](https://github.com/kousunh/TemplateGate#privacy)
+  is publicly readable. [Guidelines §4.1](https://developers.openai.com/plugins/plugin-guidelines)
+  require publication even for skills-only plugins (C9, D1).
+- Resolve D5 before building. We recommend top-level
+  `"requires_local_executor": true` in `.codex-plugin/plugin.json` because
+  both skills call the CLI installed by the user on their computer. The flag
+  awaits maintainer approval. See [desktop-only submissions](https://developers.openai.com/plugins/deploy/desktop-only).
+- After the 0.3.1 bump, build `dist/templategate-plugin-0.3.1.zip` with
   `python tools/build_plugin_zip.py`. The archive maps `.agents/skills/` to a
   root `skills/` and sets the manifest's `skills` to `"./skills/"`, which is
   the only layout the upload validator accepts. All other bytes are copied
@@ -97,10 +105,10 @@ itself reaches no host.
 | Display name | TemplateGate |
 | Short description | Safe Excel and Word edits |
 | Long description | `interface.longDescription` in `.codex-plugin/plugin.json` |
-| Developer | TemplateGate contributors |
+| Developer | The verified identity selected in the portal overrides `interface.developerName` (C4). |
 | Category | Productivity |
 | Website / support | GitHub repository / issues |
-| Privacy policy / terms | none supplied (optional for a skills-only plugin; the plugin collects no data and calls no service) |
+| Privacy policy / terms | `interface.privacyPolicyURL` points to the README privacy section. No terms URL is supplied. |
 | Starter prompts | `interface.defaultPrompt` |
 
 ## External gates (not automated)
