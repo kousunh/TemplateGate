@@ -1,6 +1,6 @@
 # OpenAI plugin directory: submission checklist for `templategate`
 
-Updated on 2026-12-18 against integration commit `a0705b3` for the planned
+Updated on 2026-12-18 with the desktop-only decision for the planned
 0.3.1 submission. The audited manifest still says 0.3.0. Nothing has been
 uploaded or submitted as part of this audit.
 
@@ -102,7 +102,7 @@ stricter rule:
 | D2 | Verified developer identity | DECIDE (user action) | Complete individual or business verification at https://platform.openai.com/settings/organization/general (SUBMIT, GUIDE "All plugin submissions must come from verified individuals or organizations"). Choose the identity the listing should show, since "TemplateGate contributors" is not a verifiable entity. |
 | D3 | Portal permission | DECIDE (user action) | "Organization owners can submit; other members need **Apps Management Write**" (SUBMIT). |
 | D4 | Support contact | PASS | GUIDE §2.2 requires "customer support contact details"; GitHub issues are linked from `supportURL`. |
-| D5 | Desktop-only flag (`requires_local_executor`) | DECIDE (maintainer) | **Recommend `true`** for the current skills. See the execution evidence below. The flag is still unset. |
+| D5 | Desktop-only flag (`requires_local_executor`) | PASS (adopted) | The repository and ZIP manifests both set the top-level flag to `true`. See the execution evidence and portal fallback below. |
 | D6 | Skills-only eligibility | DECIDE (external) | Skills-only plugins are accepted, with a "Skills only" upload path. GUIDE: they "may be subject to additional Directory eligibility requirements." There is nothing to change in the repository for this. |
 | D7 | Automated skill scans | Pending portal scan | Neither skill installs software, downloads scripts or needs network access. The pinned pip commands are instructions for the user. Allow up to two hours for scans (ERR). |
 | D8 | MCP-only review items (test cases, demo video, reviewer credentials) | PASS (not applicable) | SUBMIT: "Skills-only plugins don't need MCP app review cases or a demo recording." |
@@ -119,11 +119,21 @@ task still uses the desktop executor. We have no evidence that a separate
 cloud runtime supplies the pinned CLI, and the skills cannot install it.
 
 [OpenAI's desktop-only instructions][desktop] cover skills that call local
-programs. With maintainer approval, set `"requires_local_executor": true`
-at the top level of the legacy `.codex-plugin/plugin.json` before building.
+programs. The legacy `.codex-plugin/plugin.json` sets
+`"requires_local_executor": true` at the top level.
 This limits directory installation to the ChatGPT desktop app and mentions
-to local threads. Test both workflows on a clean desktop installation. If the
-portal rejects the field, confirm organization access with OpenAI.
+to local threads. Test both workflows on a clean desktop installation.
+
+If the portal reports that the field isn't allowed, choose one of these options.
+
+- **OpenAI guidance.** Send the submitting organization's ID to your OpenAI
+  representative to confirm access while keeping the desktop restriction.
+- **Project fallback.** In a separate checkout, remove only the
+  `"requires_local_executor": true,` line and rebuild the ZIP with
+  `python tools/build_plugin_zip.py`. This drops the desktop restriction
+  and the test that pins the flag will fail. Recheck execution support
+  before submitting this variant. Removing the flag does not make the
+  local CLI available in cloud tasks.
 
 [work]: https://help.openai.com/en/articles/20001275-agentic-tools-in-chatgpt
 [desktop]: https://developers.openai.com/plugins/deploy/desktop-only
@@ -200,8 +210,9 @@ Two skills for existing Office documents. office-document-regression edits an .x
 ## Before pressing Submit
 
 1. Confirm public access to the privacy policy (D1), select the verified
-   identity (C4, D2), check permissions (D3) and resolve D5. Confirm the
-   manifests and skill install instructions match the published 0.3.1 CLI.
+   identity (C4, D2), check permissions (D3) and test both desktop workflows
+   (D5). Confirm the manifests and skill install instructions match the
+   published 0.3.1 CLI.
 2. Build the ZIP from a clean checkout: `python tools/build_plugin_zip.py`.
 3. Run `python -m pytest -q tests/test_skill_packaging.py`.
 4. Upload the ZIP, wait for the metadata and skill scans (up to 2 hours), and

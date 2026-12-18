@@ -84,10 +84,9 @@ itself reaches no host.
 - Before submission, verify the [privacy policy](https://github.com/kousunh/TemplateGate#privacy)
   is publicly readable. [Guidelines §4.1](https://developers.openai.com/plugins/plugin-guidelines)
   require publication even for skills-only plugins (C9, D1).
-- Resolve D5 before building. We recommend top-level
-  `"requires_local_executor": true` in `.codex-plugin/plugin.json` because
-  both skills call the CLI installed by the user on their computer. The flag
-  awaits maintainer approval. See [desktop-only submissions](https://developers.openai.com/plugins/deploy/desktop-only).
+- Both skills call the user's local CLI, so the manifest and ZIP set
+  `"requires_local_executor": true` for [desktop-only installation](https://developers.openai.com/plugins/deploy/desktop-only)
+  (see [D5 for portal errors](submission/openai-directory-checklist.md#d5-execution-evidence)).
 - After the 0.3.1 bump, build `dist/templategate-plugin-0.3.1.zip` with
   `python tools/build_plugin_zip.py`. The archive maps `.agents/skills/` to a
   root `skills/` and sets the manifest's `skills` to `"./skills/"`, which is

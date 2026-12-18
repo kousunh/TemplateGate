@@ -244,6 +244,13 @@ def test_the_codex_plugin_manifest():
     assert not {"mcpServers", "hooks", "apps"} & data.keys()
 
 
+def test_codex_requires_local_execution_in_repository_and_zip(plugin_zip):
+    assert load(CODEX_PLUGIN)["requires_local_executor"] is True
+    with zipfile.ZipFile(plugin_zip) as zf:
+        manifest = json.loads(zf.read(".codex-plugin/plugin.json"))
+    assert manifest["requires_local_executor"] is True
+
+
 def test_the_claude_and_codex_manifests_agree():
     claude, codex = load(CLAUDE_PLUGIN), load(CODEX_PLUGIN)
     for key in ("name", "version", "description", "author", "homepage",

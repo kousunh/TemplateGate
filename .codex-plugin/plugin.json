@@ -11,6 +11,7 @@
   "license": "MIT",
   "keywords": ["excel", "word", "office", "policy-as-code", "regression"],
   "skills": "./.agents/skills/",
+  "requires_local_executor": true,
   "interface": {
     "displayName": "TemplateGate",
     "shortDescription": "Safe Excel and Word edits",
