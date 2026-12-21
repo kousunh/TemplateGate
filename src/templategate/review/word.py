@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import re
+from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -28,7 +29,7 @@ from docx.shared import Pt, RGBColor, Twips
 from docx.text.run import Run
 
 from ..core.messages import Translator
-from ..core.model import Change
+from ..core.model import ATTR_TEXT, Change
 from . import common
 from .tokens import text_ops
 
@@ -320,12 +321,16 @@ def _first_rpr(paragraph):
 
 # --- marking one document ------------------------------------------------------
 
-def mark_paragraph_edit(paragraph, old: str, marker: Marker) -> None:
-    """Mark, inside one paragraph, the words that differ from ``old``."""
+def mark_paragraph_edit(paragraph, old: str, marker: Marker) -> bool:
+    """Mark, inside one paragraph, the words that differ from ``old``.
+
+    Returns whether any word was marked.
+    """
     new = paragraph_text(paragraph)
     ops = text_ops(old, new)
     if not ops:
-        return
+        return False
+    shown = False
     cuts = {op[1] for op in ops} | {op[2] for op in ops}
     pieces = atomic_runs(paragraph, cuts)
     for kind, start, end, _ in ops:
@@ -333,6 +338,7 @@ def mark_paragraph_edit(paragraph, old: str, marker: Marker) -> None:
             for run, s, e in pieces:
                 if start <= s and e <= end and s < e:
                     marker.added(run)
+                    shown = True
     # Removed words go in after the insertions are wrapped, each placed in
     # front of the first visible run at its offset, or at the very end.
     for kind, at, _, text in ops:
@@ -348,6 +354,8 @@ def mark_paragraph_edit(paragraph, old: str, marker: Marker) -> None:
             _outermost(context, paragraph).addnext(removed)
         else:
             paragraph.append(removed)
+        shown = shown or bool(text)
+    return shown
 
 
 def _last_before(pieces, at):
@@ -390,7 +398,14 @@ def _removed_paragraph(old_paragraph, marker: Marker):
     return paragraph
 
 
-def mark_document(base_body, cand_body, marker: Marker) -> None:
+def mark_document(base_body, cand_body, marker: Marker) -> Counter:
+    """Mark the body, and return what was marked: (old text, new text) -> times.
+
+    Only paragraphs where a word was really marked are counted, an added or
+    removed paragraph having "" on its other side.  The list uses this to say
+    "marked in the text" of nothing it cannot point to.
+    """
+    shown: Counter = Counter()
     olds = body_paragraphs(base_body)
     news = body_paragraphs(cand_body)
     old_texts = [paragraph_text(p) for p in olds]
@@ -401,11 +416,14 @@ def mark_document(base_body, cand_body, marker: Marker) -> None:
             continue
         paired = min(i2 - i1, j2 - j1) if tag == "replace" else 0
         for k in range(paired):
-            mark_paragraph_edit(news[j1 + k], old_texts[i1 + k], marker)
+            if mark_paragraph_edit(news[j1 + k], old_texts[i1 + k], marker):
+                shown[old_texts[i1 + k], new_texts[j1 + k]] += 1
         for j in range(j1 + paired, j2):
             for run in paragraph_runs(news[j]):
                 marker.added(run)
             marker.paragraph_mark(news[j], removed=False)
+            if new_texts[j]:
+                shown["", new_texts[j]] += 1
         if marker.mark == "none":
             continue
         previous = news[j2 - 1] if j2 > 0 else None
@@ -414,6 +432,9 @@ def mark_document(base_body, cand_body, marker: Marker) -> None:
             removed = _removed_paragraph(olds[i], marker)
             _place(removed, olds[i], previous, following, cand_body)
             previous = removed
+            if old_texts[i]:
+                shown[old_texts[i], ""] += 1
+    return shown
 
 
 def _cell_path(paragraph) -> tuple[int, ...]:
@@ -467,9 +488,9 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
     body = doc.element.body
     colour = _pick_colour(doc.element, mark)
     marker = Marker(mark, colour, doc.element)
-    if mark != "none":
-        mark_document(base_doc.element.body, body, marker)
-    _add_list(doc, baseline, candidate, changes, mark, t)
+    shown = (mark_document(base_doc.element.body, body, marker)
+             if mark != "none" else Counter())
+    _add_list(doc, baseline, candidate, changes, confirmed_marks(changes, shown), mark, t)
     common.save_atomically(output, doc.save, overwrite=overwrite)
     if mark == "fill":
         return next(name for name, value in HIGHLIGHTS if value == colour)
@@ -493,7 +514,7 @@ def _plain_run(paragraph, text: str, font: str, *, bold=False, size=9, grey=Fals
     return run
 
 
-def _add_list(doc, baseline: Path, candidate: Path, changes, mark, t) -> None:
+def _add_list(doc, baseline: Path, candidate: Path, changes, confirmed, mark, t) -> None:
     """Put the list on pages of its own, in front of the document."""
     body = doc.element.body
     font = common.LIST_FONTS[t.lang]
@@ -503,12 +524,21 @@ def _add_list(doc, baseline: Path, candidate: Path, changes, mark, t) -> None:
 
     _plain_run(doc.add_paragraph(), t("review.title"), font, bold=True, size=16)
 
+    # Changes with no mark confirmed go first: a reader paging through the
+    # highlights meets every marked change anyway, and may miss the others.
+    marked = [change for index, change in enumerate(changes) if index in confirmed]
+    listed = [change for index, change in enumerate(changes) if index not in confirmed]
+    split = bool(listed) and mark != "none"
+    count = (t("review.count_word_split", count=len(changes), listed=len(listed),
+               marked=len(marked)) if split
+             else t("review.count_value", count=len(changes)))
+
     before, after = common.describe_files(baseline, candidate, t)
     summary = _table(doc, width * 4 // 5, (24, 76))
     for label, value in (
             ("review.label.baseline", before),
             ("review.label.candidate", after),
-            ("review.label.count", t("review.count_value", count=len(changes))),
+            ("review.label.count", count),
             ("review.label.compared", common.timestamp()),
             ("review.label.mark_word", t(f"review.legend.word.{mark}"))):
         cells = summary.add_row().cells
@@ -526,11 +556,18 @@ def _add_list(doc, baseline: Path, candidate: Path, changes, mark, t) -> None:
                 "review.col.before", "review.col.after", "review.col.detail")):
             _shade(cell)
             _plain_run(cell.paragraphs[0], t(key), font, bold=True)
-        for number, change in enumerate(changes, 1):
+        for number, change in enumerate(listed + marked, 1):
+            if split and number in (1, len(listed) + 1) and (number == 1 or marked):
+                _band(listing, t("review.word.band_listed" if number == 1
+                                 else "review.word.band_marked"), font)
             row = common.describe(change, t)
+            note = row.note
+            if change.attribute == ATTR_TEXT:
+                numbers = common.number_flag(change.old, change.new, t)
+                note = "\n".join(part for part in (note, numbers) if part)
             for cell, value in zip(listing.add_row().cells, (
                     str(number), change.location, row.kind,
-                    row.before, row.after, row.note)):
+                    row.before, row.after, note)):
                 _plain_run(cell.paragraphs[0], value, font)
     else:
         _plain_run(doc.add_paragraph(), t("review.no_changes"), font)
@@ -539,6 +576,39 @@ def _add_list(doc, baseline: Path, candidate: Path, changes, mark, t) -> None:
     known = {id(node) for node in original}
     for position, node in enumerate([n for n in body if id(n) not in known]):
         body.insert(position, node)
+
+
+_BODY_TEXT = re.compile(r"p\d+|table\d+!r\d+c\d+")
+
+
+def confirmed_marks(changes: list[Change], shown: Counter) -> set[int]:
+    """Indexes of the changes whose mark in the text was actually made.
+
+    A text change of a body paragraph or table cell is confirmed when
+    ``mark_document`` marked a paragraph with that very before and after.
+    Everything else is left unconfirmed, which claims nothing either way: a
+    changed equation or text box is not marked, the cells of an added table
+    are, and a cell of several paragraphs is marked but cannot be matched.
+    """
+    left = Counter(shown)
+    confirmed: set[int] = set()
+    for index, change in enumerate(changes):
+        if (change.attribute != ATTR_TEXT
+                or _BODY_TEXT.fullmatch(change.location) is None):
+            continue
+        key = (change.old or "", change.new or "")
+        if all(isinstance(side, str) for side in key) and left[key] > 0:
+            left[key] -= 1
+            confirmed.add(index)
+    return confirmed
+
+
+def _band(table, text: str, font: str) -> None:
+    """One shaded line across the list, opening a group of rows."""
+    cells = table.add_row().cells
+    band = cells[0].merge(cells[-1])
+    _shade(band)
+    _plain_run(band.paragraphs[0], text, font, bold=True)
 
 
 def _first_section(body):

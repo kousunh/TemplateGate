@@ -270,8 +270,14 @@ def _dispatch(args: argparse.Namespace) -> int:
         lang = _language(args)
         result = review_copy(args.baseline, args.candidate, args.output,
                              lang=lang, mark=args.mark, overwrite=args.force)
-        print(Translator(lang)("cli.review_written", path=result.path,
-                               count=len(result.changes)))
+        t = Translator(lang)
+        print(t("cli.review_written", path=result.path, count=len(result.changes)))
+        if result.fidelity:
+            # Measured on the copy as saved, so a chart absent from the copy
+            # is not read as a chart the edit removed.
+            print(t("cli.review_missing"))
+            for line in result.fidelity.lines(t):
+                print(f"  {line}")
         return 0
 
     if args.command == "snapshot":

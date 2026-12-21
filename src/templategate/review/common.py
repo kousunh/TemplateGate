@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import os
+import re
 import tempfile
+import unicodedata
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -61,6 +64,49 @@ def readable_numbers(old, new):
     shown = tuple(format(value, ".15g") if isinstance(value, float) else value
                   for value in (old, new))
     return (old, new) if str(shown[0]) == str(shown[1]) else shown
+
+
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+# Enough to name a changed date or amount; a rewritten table of figures is
+# read in the document, not in a note.
+_NUMBER_LIMIT = 8
+
+
+def number_flag(old, new, t: Translator) -> str:
+    """The numbers one side of a text change has and the other does not.
+
+    A reworded sentence and a changed amount look alike in a list of edits;
+    this names the digits that differ, and nothing when none do.  Full-width
+    digits count as the digits they are.  Numbers written in words or kanji
+    are not recognised.
+    """
+    sides = []
+    for value in (old, new):
+        if value is None:
+            value = ""
+        if not isinstance(value, str):
+            return ""
+        sides.append(_NUMBER.findall(unicodedata.normalize("NFKC", value)))
+    before, after = sides
+
+    def only_in(these: list[str], those: list[str]) -> str:
+        spare = Counter(these) - Counter(those)
+        kept = []
+        for number in these:
+            if spare[number] > 0:
+                spare[number] -= 1
+                kept.append(number)
+        shown = ", ".join(kept[:_NUMBER_LIMIT])
+        return shown + " …" if len(kept) > _NUMBER_LIMIT else shown
+
+    gone, come = only_in(before, after), only_in(after, before)
+    if gone and come:
+        return t("review.flag.numbers_changed", old=gone, new=come)
+    if gone:
+        return t("review.flag.numbers_removed", old=gone)
+    if come:
+        return t("review.flag.numbers_added", new=come)
+    return ""
 
 
 def first_unused(palette: Iterable[str], used: set[str]) -> str:
