@@ -41,6 +41,9 @@ class ReviewResult:
     mark: str
     colour: str | None
     changes: list[Change] = field(default_factory=list)
+    # Excel only: what the edited workbook has that the copy, as saved, does
+    # not (``fidelity.FidelityReport``; falsy when nothing is missing).
+    fidelity: object | None = None
 
 
 def default_output(candidate: str | Path, lang: str = "en") -> Path:
@@ -93,14 +96,17 @@ def review_copy(baseline: str | Path, candidate: str | Path,
         raise DocumentError(f"cannot make a review copy: the {role} document "
                             f"is damaged: {reason}")
 
+    extra: dict = {}
     if target == "excel":
         from .excel import write_review
+        colour = write_review(baseline, candidate, out, changes=changes, mark=mark,
+                              t=t, overwrite=overwrite, report=extra)
     else:
         from .word import write_review
-    colour = write_review(baseline, candidate, out, changes=changes,
-                          mark=mark, t=t, overwrite=overwrite)
-    return ReviewResult(path=out, target=target, mark=mark,
-                        colour=colour, changes=changes)
+        colour = write_review(baseline, candidate, out, changes=changes,
+                              mark=mark, t=t, overwrite=overwrite)
+    return ReviewResult(path=out, target=target, mark=mark, colour=colour,
+                        changes=changes, fidelity=extra.get("fidelity"))
 
 
 __all__ = ["MARKS", "DEFAULT_MARK", "ReviewResult", "default_output", "review_copy"]

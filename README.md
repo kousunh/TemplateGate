@@ -525,11 +525,32 @@ templategate review --baseline contract.docx --candidate contract.edited.docx --
   value, and a `TemplateGate changes` sheet (`修正点一覧` with `--lang ja`) is
   added in front, listing every change with a link to its cell. Results that
   only recalculated — the formula is the same, its answer moved — are listed
-  after the edits and marked in a second colour.
+  after the edits and marked in a second colour. Above the list, one line
+  counts cells apart from list entries (a cell whose value and formula both
+  changed is one cell, two entries), and a short block counts four facts:
+  cells that lost their formula, cells whose formula changed, cells now
+  showing an error, and sheets removed. Their rows are tinted pale yellow in
+  the list. These are counts of what is in the files, not a verdict on the
+  edit. Where the sheet leaves only one reading — a single heading row, one
+  heading above the cell, one item to its left, neither repeated nor itself
+  edited — the location also gives the cell's own name (`見積!B2` /
+  `管路A / 数量`); otherwise it stays a bare address rather than risk naming
+  the wrong line.
 - **Word:** paragraphs are aligned against the baseline and only the words that
   differ are marked — added words on the candidate's own runs, removed words
   put back where they were, struck through. A list of every change, formatting
-  and page setup included, comes first, on a page of its own.
+  and page setup included, comes first, on a page of its own. The list says
+  "marked in the text" only of a text change whose mark was actually made in
+  a body paragraph or table cell. Every other change is listed first, under
+  "No mark confirmed in the text", and counted apart, so paging through the
+  highlights does not pass for having seen everything. That group holds what
+  is never marked (formatting, headers and footers, page setup, pictures,
+  text boxes, equations) and also what may be marked but could not be matched
+  to its list row (a moved paragraph, the cells of an added table, a cell
+  holding several paragraphs); the heading claims nothing about those. When
+  the numbers in a changed passage differ, the note names them
+  (`Numbers differ: 30 -> 45`); numbers written out in words or kanji are not
+  recognised.
 
 `--mark` picks how changes are marked, because a template that is already full
 of red text would hide red marks:
@@ -546,8 +567,18 @@ For `fill`, `font` and `border` the colour is the first of a short palette
 that the document does not already use. The baseline and the candidate are
 only ever read; the copy is a new file, and `review` refuses to overwrite
 either input or an existing file (pass `--force` for the latter). The Excel
-copy is rewritten with openpyxl, so charts and other parts openpyxl cannot
-write back may be missing from it — it is for reading, not for shipping.
+copy is rewritten with openpyxl, so charts, shapes and other parts openpyxl
+cannot write back may be missing from it — it is for reading, not for
+shipping. What is missing is measured on the copy as saved, not guessed: the
+list sheet ends with one line per sheet and kind ("This copy omits 1 of the
+shapes and text boxes on sheet 'Summary' in the edited file"), cell `G2` at
+the top links to those lines, and the command prints them too. They describe
+the copy only; the edited file is never written to, and nothing is put back
+into the copy. Nothing is said when nothing is missing. Parts are counted by
+sheet and kind, so a chart that survives but is drawn differently by openpyxl
+is not reported; printer settings, the thumbnail and custom document
+properties are not counted; a drawing part that cannot be read is counted as
+one part, without the shapes inside it.
 
 Other commands:
 
@@ -755,6 +786,9 @@ if not result.passed:
 copy = templategate.review_copy("baseline.xlsx", "candidate.xlsx",
                                 lang="ja", mark="fill")
 print(copy.path, len(copy.changes))
+if copy.fidelity:                      # Excel: parts the copy itself lacks
+    for loss in copy.fidelity.missing:
+        print(loss.sheet, loss.kind, loss.count)
 
 # Without a policy: declare before editing, verify after.
 sealed = templategate.declare("baseline.xlsx", "task.declaration.yaml")

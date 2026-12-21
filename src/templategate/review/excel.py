@@ -31,7 +31,8 @@ from ..core.model import (
     Change,
 )
 from ..core.selector import normalize
-from . import common
+from . import common, summary
+from .labels import SheetLabels
 
 # Attributes that belong to the cells they name.  Conditional formatting and
 # data validation also name ranges, but those are often whole columns, and
@@ -54,7 +55,8 @@ _MAX_RANGE_CELLS = 400
 
 
 def write_review(baseline: Path, candidate: Path, output: Path, *,
-                 changes: list[Change], mark: str, t: Translator, overwrite: bool = False) -> str | None:
+                 changes: list[Change], mark: str, t: Translator, overwrite: bool = False,
+                 report: dict | None = None) -> str | None:
     keep_vba = candidate.suffix.lower() == ".xlsm"
     wb = load_workbook(candidate, keep_vba=keep_vba, rich_text=True)
 
@@ -87,8 +89,51 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
         _annotate(cell, cell_changes, t)
 
     _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, quiet, t)
-    common.save_atomically(output, wb.save, overwrite=overwrite)
+    from tempfile import TemporaryDirectory
+    from .fidelity import compare, inventory
+
+    def save_checked(temp: str) -> None:
+        nonlocal result
+        expected = None
+        if inventory(candidate):
+            # Saving consumes image streams and reloading resets note sizes.
+            # Measure losses on a separate workbook before saving the marked one.
+            with TemporaryDirectory(dir=output.parent) as folder:
+                probe = Path(folder) / candidate.name
+                load_workbook(candidate, keep_vba=keep_vba, rich_text=True).save(probe)
+                expected = compare(candidate, probe)
+            if expected:
+                _add_fidelity_section(wb, expected, t)
+
+        wb.save(temp)
+        result = compare(candidate, Path(temp))
+        if expected is not None and result != expected:
+            raise ValueError(t("review.fidelity.changed"))
+
+    result = None
+    common.save_atomically(output, save_checked, overwrite=overwrite)
+    if report is not None:
+        report["fidelity"] = result
     return colour
+
+
+def _add_fidelity_section(wb, report, t):
+    ws = wb.worksheets[0]
+    start = max(10, ws.max_row + 2)
+    title = t("review.fidelity.title")
+    pointer = ws["G2"]
+    pointer.value = title
+    quoted = "'" + ws.title.replace("'", "''") + "'"
+    pointer.hyperlink = Hyperlink(ref="G2", location=f"{quoted}!A{start}")
+    pointer.font = Font(name=common.LIST_FONTS[t.lang], bold=True, color="0563C1",
+                        underline="single")
+
+    for row, text in enumerate([title, *report.lines(t)], start):
+        ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=6)
+        cell = ws.cell(row, 1, text)
+        cell.font = Font(name=common.LIST_FONTS[t.lang], bold=row == start)
+        cell.alignment = Alignment(wrap_text=True, vertical="center")
+        ws.row_dimensions[row].height = 42
 
 
 # --- where a change lives --------------------------------------------------
@@ -240,6 +285,8 @@ def _annotate(cell, changes: list[Change], t: Translator) -> None:
 _HEADER_FILL = PatternFill("solid", fgColor="D9D9D9", bgColor="D9D9D9")
 _THIN = Side(style="thin", color="A6A6A6")
 _GRID = Border(left=_THIN, right=_THIN, top=_THIN, bottom=_THIN)
+# Paler than any mark, so a row worth a look is not taken for a marked cell.
+_ATTENTION_FILL = PatternFill("solid", fgColor="FFF2CC", bgColor="FFF2CC")
 
 
 def _unique_title(wb, title: str) -> str:
@@ -267,6 +314,8 @@ def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, quiet
                count=len(changes)) if recalculated
              else t("review.count_value", count=len(changes)))
     _add_summary(ws, baseline, candidate, count, mark, colour, t)
+    _add_facts(ws, changes, t)
+    names = _cell_names(wb, changes, links)
 
     font = common.LIST_FONTS[t.lang]
     header_row = 9
@@ -289,7 +338,11 @@ def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, quiet
                 _add_band(ws, row, mark, quiet, font, t)
             row += 1
         described = common.describe(change, t)
-        values = (number, change.location, described.kind, described.before,
+        location = change.location
+        if number - 1 in names:
+            item, column = names[number - 1]
+            location += "\n" + t("review.cell_label", item=item, column=column)
+        values = (number, location, described.kind, described.before,
                   described.after, described.note)
         for col, value in enumerate(values, 1):
             cell = ws.cell(row=row, column=col)
@@ -297,6 +350,10 @@ def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, quiet
             cell.font = Font(name=font, size=11)
             cell.border = _GRID
             cell.alignment = Alignment(wrap_text=True, vertical="top")
+        if summary.attention(change):
+            kind = ws.cell(row=row, column=3)
+            kind.fill = _ATTENTION_FILL
+            kind.font = Font(name=font, size=11, bold=True)
         link = links.get(number - 1)
         if link is not None:
             title, coord = link
@@ -307,9 +364,54 @@ def _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, quiet
             target.font = Font(name=font, size=11, color="0563C1",
                                underline="single")
 
-    for col, width in zip("ABCDEF", (5, 18, 14, 22, 22, 36)):
+    for col, width in zip("ABCDEF", (5, 26, 14, 22, 22, 40)):
         ws.column_dimensions[col].width = width
     ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
+
+
+def _cell_names(wb, changes, links) -> dict[int, tuple[str, str]]:
+    """Change index -> (item, column heading), where the sheet is clear."""
+    changed: dict[str, set[str]] = defaultdict(set)
+    for index, change in enumerate(changes):
+        if index in links and change.attribute in (ATTR_VALUE, ATTR_FORMULA):
+            title, coord = links[index]
+            changed[title].add(coord)
+    sheets: dict[str, SheetLabels] = {}
+    names = {}
+    for index, (title, coord) in links.items():
+        if changes[index].attribute not in summary.SINGLE_CELL:
+            continue
+        if title not in sheets:
+            sheets[title] = SheetLabels(wb[title], changed[title])
+        name = sheets[title].label(coord)
+        if name is not None:
+            names[index] = name
+    return names
+
+
+def _add_facts(ws, changes, t) -> None:
+    """Counts by cell on row 8, and what to look at first beside the summary.
+
+    Both sit in cells the summary leaves empty and merge nothing, so the
+    fixed layout around them stays as it is.
+    """
+    font = common.LIST_FONTS[t.lang]
+    line = summary.cell_line(changes, t)
+    if line:
+        ws["A8"] = line
+        ws["A8"].font = Font(name=font, size=11, bold=True)
+        ws["A8"].alignment = Alignment(vertical="center")
+        ws.row_dimensions[8].height = 21
+    facts = summary.attention_lines(changes, t)
+    if not facts:
+        return
+    for row, text in enumerate([t("review.attention.title"), *facts], 2):
+        cell = ws.cell(row=row, column=6, value=text)
+        cell.font = Font(name=font, size=11, bold=row == 2)
+        cell.alignment = Alignment(vertical="center", indent=1, wrap_text=True)
+        cell.border = _GRID
+        if row == 2:
+            cell.fill = _ATTENTION_FILL
 
 
 def _add_band(ws, row, mark, quiet, font, t) -> None:
@@ -334,7 +436,8 @@ def _add_summary(ws, baseline, candidate, count, mark, colour, t) -> None:
     """The block above the list: title, a small label/value table, a notice.
 
     Its layout is fixed, whatever the workbook or the number of changes:
-    rows 1-7, columns A-F, with the list header always on row 9.
+    rows 1-7, columns A-F, with the list header always on row 9.  Column F
+    beside the table and row 8 below it belong to ``_add_facts``.
     """
     font = common.LIST_FONTS[t.lang]
     ws["A1"] = t("review.title")

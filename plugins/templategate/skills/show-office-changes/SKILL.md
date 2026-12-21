@@ -68,8 +68,10 @@ templategate review --baseline <before> --candidate <after> --lang ja
   list alone. `tracked` is for Word only and writes real tracked changes the
   user can accept or reject.
 
-Exit code `0` means the copy was written; the last line gives its path and the
-number of changes. Exit code `2` means nothing was written:
+Exit code `0` means the copy was written; the first line of output gives its
+path and the number of changes. Newer versions may print more lines after it,
+naming charts, shapes or other items that are in the edited file but not in
+the copy. Exit code `2` means nothing was written:
 
 - **The output file exists:** it may be an earlier copy the user has open or
   wrote notes in. Choose another `--output` name; use `--force` only if the
@@ -87,7 +89,27 @@ applies:
 - In Excel, edits are listed first; values that only recalculated (same
   formula, new result) follow under their own heading, in a second colour.
   Report the two counts separately, as the list sheet does.
+- Newer versions also show, above the Excel list, how many cells changed
+  (apart from the number of list entries) and counts of four facts: cells
+  that lost their formula, cells whose formula changed, cells now showing an
+  error, sheets removed. Pass these counts on as they stand. They are counts,
+  not findings of a mistake.
+- Where the list gives a cell a name under its address (`管路A / 数量`), use
+  it. Where it gives only the address, do not make up a name from the sheet.
+- In Word, some changes carry no mark in the text (formatting, headers and
+  footers, page setup, pictures, text boxes, equations) and are in the list
+  only. Newer versions list first, under their own heading, every change
+  whose mark in the text is not confirmed, and count them apart. Give that
+  count when the list has it, so the user does not take the highlights for
+  the whole edit. Do not say a change is unmarked unless the list says so.
 - The copy is for reading, not for delivery. In Excel, charts and other parts
-  may be missing **from the copy**; the edited file still has them.
+  may be missing **from the copy**; the edited file still has them. If the
+  command printed lines naming missing items (the list sheet has the same
+  lines at its end, linked from cell `G2`), pass them on as printed, and
+  say they are about the copy. Never describe such an item as removed by the
+  edit unless the change list says so.
+- Pass on what the list says in its own words: counts, headings, notes such
+  as "Numbers differ: 30 -> 45". Do not add a reading of why a change was
+  made or whether it is acceptable.
 - A review copy shows changes; it does not judge them. Whether the edit was
   allowed is decided by `templategate check` with a policy.
