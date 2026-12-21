@@ -1,0 +1,38 @@
+# TemplateGate declaration — written by the agent from the task, the original
+# and the sources, BEFORE editing. Seal it with `templategate declare`.
+version: 1
+task: |
+  計画表の数量を更新してください。管路Aの数量を120、管路Bを300に。
+target: excel             # excel | word | auto (default)
+mode: normal_input        # normal_input | page_extension (Word insertions)
+
+sources: []               # [{id: order, path: order.xlsx}], path relative to this file
+                          # implicit ids: task (the text above), baseline
+
+allow:                    # minimal permissions; everything else is denied
+  - selector: "計画表!B4:B5"
+    attributes: [value]   # required, "*" rejected
+    kind: edit            # edit (default): must match >=1 change, else FAIL
+                          # collateral: may go unused (recalculated caches...)
+    reason: "the two quantities the task names"
+
+preserve:                 # optional carve-outs; they win over allow
+  - selector: "計画表!D4:D8"
+    attributes: [formula]
+
+require:                  # facts the candidate must show; exactly one operator each
+  - id: qty-a
+    at: "計画表!B4"
+    equals: 120
+    evidence: {source: task, quote: "管路Aの数量を120"}
+  - id: qty-b
+    at: "計画表!B5"
+    equals: 300
+    evidence: {source: task, quote: "管路Bを300"}
+  - id: total-formula
+    at: "計画表!D8"
+    attribute: formula    # value | formula | text; default value (excel) / text (word)
+    from: {source: baseline, at: "計画表!D8"}
+
+review: []                # obligations found but not checkable by rule;
+                          # any entry => status review

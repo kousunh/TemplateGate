@@ -2,7 +2,7 @@
   "name": "templategate",
   "displayName": "TemplateGate",
   "version": "0.3.1",
-  "description": "Edit existing .xlsx/.xlsm/.xls/.docx files on a copy and verify them with templategate check before delivering; on request, show what changed in a marked review copy",
+  "description": "Edit existing .xlsx/.xlsm/.xls/.docx files on a copy and verify with TemplateGate that the work was done and nothing else changed before delivering; on request, show what changed in a marked review copy",
   "author": {
     "name": "TemplateGate contributors",
     "url": "https://github.com/kousunh/TemplateGate"

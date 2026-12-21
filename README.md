@@ -58,6 +58,13 @@ agentic tool use alone does not fix it
 ([Laban, Schnabel & Neville, 2026](https://arxiv.org/abs/2604.15597)).
 Verification has to live outside the agent.
 
+When no human policy exists, an agent can still be held to something: a
+**declaration** it writes before editing ([Without a policy](#without-a-policy-declare-then-verify)).
+That is weaker, and TemplateGate says so in every result. A run judged only
+by the agent's own declaration is a *self-check*; it becomes *pinned* only
+when the host recorded the declaration's digest before the edit. A human
+policy, when there is one, is checked as well and always wins.
+
 ## Install
 
 TemplateGate is a command-line tool, so install it as one — isolated from your
@@ -581,6 +588,116 @@ templategate review --baseline a.xlsx --candidate b.xlsx # copy of b with its ch
 templategate snapshot file.docx                           # dump the structural snapshot
 ```
 
+## Without a policy: declare, then verify
+
+Writing a policy first is the strongest setup, and most one-off requests never
+get one. For those, the agent states its intent **before** editing, and
+`verify` holds it to that statement:
+
+```bash
+# 1. Before editing: validate the declaration and print its digest
+templategate declare --baseline plan.xlsx --declaration task.declaration.yaml
+
+# 2. The agent edits a COPY
+
+# 3. Verify the result
+templategate verify --baseline plan.xlsx --candidate plan.edited.xlsx \
+    --declaration task.declaration.yaml [--policy human.policy.yaml] [--pin sha256:…]
+```
+
+A declaration ([examples/excel-quantity-update.declaration.yaml](examples/excel-quantity-update.declaration.yaml)):
+
+```yaml
+version: 1
+task: |
+  計画表の数量を更新してください。管路Aの数量を120、管路Bを300に。
+target: excel
+
+allow:                    # minimal permissions; everything else is denied
+  - selector: "計画表!B4:B5"
+    attributes: [value]
+    kind: edit            # must be used, or the run fails as missing work
+    reason: "the two quantities the task names"
+
+require:                  # facts the candidate must show
+  - id: qty-a
+    at: "計画表!B4"
+    equals: 120
+    evidence: {source: task, quote: "管路Aの数量を120"}
+  - id: qty-b
+    at: "計画表!B5"
+    equals: 300
+    evidence: {source: task, quote: "管路Bを300"}
+  - id: total-formula
+    at: "計画表!D8"
+    attribute: formula
+    from: {source: baseline, at: "計画表!D8"}
+
+review: []                # obligations no check can state; any entry needs a human
+```
+
+`verify` answers four questions, all deterministically:
+
+| Question | How |
+| --- | --- |
+| Did anything else change? | The declaration is compiled to a strict policy and run through the same default-deny evaluation as `check`. It cannot say `review_only`, `ignore` a structural category, use `*`, or omit `attributes` |
+| Was the work done? | Every `require` entry must hold in the candidate, and every `kind: edit` permission must have been used. An untouched copy fails |
+| Where do the values come from? | `from` reads the value out of a source document; `equals` / `contains` need a quote that occurs word for word in the task or a source and contains the value |
+| What does the human say? | With `--policy`, the unchanged `check` runs too and both must pass. A declaration can only narrow a policy |
+
+| Exit | Status | Meaning |
+| --- | --- | --- |
+| 0 | `pass` | Everything above holds. `assurance` says how much that is worth: `self` or `pinned` |
+| 1 | `fail` | A violation, an unmet requirement, an unused edit permission, a failed policy check, a damaged document, or a pin that does not match |
+| 3 | `review` | Nothing failed, but something could not be checked: a value with no evidence, a source the tool cannot read (a PDF), a `review` entry, no `require` at all, a changed cell or paragraph that no `require` entry names, or a change outside content (a format, an image, a chart, a sheet) that only the declaration permits |
+| 2 | — | The tool could not run: invalid declaration, bad path |
+
+A permission the agent wrote for itself shows that a change was intended,
+not that it is right. So every changed value, formula or text needs a
+`require` entry at that place, and a change that cannot be stated as a fact
+at all (formatting, images, charts, structure) passes only when a human
+policy given with `--policy` allows it.
+
+`review` is never a pass and no flag turns it into one. A pin does not
+either: it proves the declaration came first and did not change, not that an
+unchecked fact is right.
+
+**Self-check and pin.** `declare` prints `sha256:…` over the declaration, the
+baseline and every source file. A host that keeps that digest somewhere the
+agent cannot write, and passes it back as `--pin`, gets `assurance: pinned`:
+the rules were fixed before the edit. Without a pin the result is
+`assurance: self` and the text report is headed `SELF-CHECK PASS`. That still
+catches collateral damage, missing work and ungrounded values. It cannot
+catch an agent that misread the task and declared the wrong thing.
+
+**Batches.** One shared declaration and a manifest listing every file:
+
+```yaml
+version: 1
+declaration: shared.declaration.yaml
+cover: {dir: in, pattern: "*.xlsx"}   # every match must be an item below
+items:
+  - {baseline: in/a.xlsx, candidate: out/a.xlsx}
+  - {baseline: in/b.xlsx, candidate: out/b.xlsx,
+     declaration: b.declaration.yaml, reason: "has an extra row 7"}
+  - {baseline: in/c.xlsx, candidate: out/c.xlsx,
+     unchanged: true, reason: "already current"}
+```
+
+```bash
+templategate declare --batch manifest.yaml
+templategate verify  --batch manifest.yaml
+```
+
+There is no skip. An exception is either its own declaration or
+`unchanged` (verified: zero differences), needs a `reason`, and is listed in
+the report whether it passed or not. A missing candidate fails its item; a
+file `cover` finds that no item names fails the batch. The batch's status is
+its worst item's.
+
+The reasoning behind these choices is in
+[docs/agent-verification.md](docs/agent-verification.md).
+
 ## Which editing tools work
 
 All of them, for detection. The gate judges the file, not the editor, so no
@@ -672,16 +789,29 @@ print(copy.path, len(copy.changes))
 if copy.fidelity:                      # Excel: parts the copy itself lacks
     for loss in copy.fidelity.missing:
         print(loss.sheet, loss.kind, loss.count)
+
+# Without a policy: declare before editing, verify after.
+sealed = templategate.declare("baseline.xlsx", "task.declaration.yaml")
+print(sealed.digest)                       # keep it outside the agent's reach
+outcome = templategate.verify("baseline.xlsx", "candidate.xlsx",
+                              "task.declaration.yaml",
+                              policy=None, pin=sealed.digest)
+print(outcome.status, outcome.assurance)   # pass | fail | review, self | pinned
 ```
 
 ## For AI agents
 
 The `plugins/templategate/skills/` directory contains two agent skills:
 
-- `office-document-regression` teaches an agent the safe workflow: edit a
-  copy, run `templategate check`, interpret the JSON report, and **never**
-  edit the policy to make a failing check pass. It triggers by itself on any
-  request to edit an Office document.
+- `office-document-regression` teaches an agent the safe workflow: copy the
+  original, write a declaration from the task and the sources, run
+  `templategate declare`, edit the copy, run `templategate verify`, and
+  report the result for what it is (a self-check, a pinned pass, needs
+  review, or a failure). A human policy that exists is always passed with
+  `--policy`. The agent **never** edits the policy, and never rewrites its
+  declaration after editing, to make a failing run pass. It triggers by
+  itself on any request to edit an Office document. With a CLI that has no
+  `verify` yet, it falls back to `templategate check` against a human policy.
 - `show-office-changes` writes a [review copy](#seeing-the-changes-in-the-document-itself)
   with every change marked and listed. It runs only when you ask — "show me
   what changed", or `/templategate:show-office-changes` in Claude Code — and
@@ -711,7 +841,8 @@ package from PyPI (`pypi.org`, `files.pythonhosted.org`). See
 
 Example prompts:
 
-1. "Update the quantities in this Excel quote and check nothing else changed."
+1. "Update the quantities in this Excel quote from `order.xlsx` and check
+   nothing else changed."
 2. "Fill in the dates on this Word contract template, then verify it against
    `contract.policy.yaml`."
 3. "Show me what changed between these two Word documents."

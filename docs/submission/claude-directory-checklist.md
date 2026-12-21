@@ -7,6 +7,16 @@
 > `.codex-plugin/`, `.agents/skills/` or `assets/logo.svg` describe the audited
 > layout; see [plugin-submission.md](../plugin-submission.md) for the current one.
 
+> **Update (branch `feat/agent-verification`, unreleased).** The
+> `office-document-regression` skill now follows declare → edit → verify, and
+> the description, long description and first example prompt below were
+> rewritten to match. The skill needs a CLI that has `templategate verify`;
+> `0.3.1` on PyPI does not, and with it the skill falls back to the policy
+> route. **Submit or update the listing only from the release that ships
+> `verify`**, after its version and pins are bumped. See "Agent verification"
+> in [plugin-submission.md](../plugin-submission.md). No component was added:
+> still two skills, no hooks, MCP servers or scripts, nothing sent anywhere.
+
 Audit of `kousunh/TemplateGate`, now integrated on `integrate/plugin-submission`
 (the earlier audit and fix branches are merged into it), against the official
 requirements as published on 2026-12-18. Nothing has been submitted, tagged or
@@ -139,10 +149,10 @@ The directory submission does not use `marketplace.json`; it reads
 | --- | --- | --- | --- |
 | S-1 | Valid YAML frontmatter on line 1; `description` a single text value [CHK][SKL] | PASS | Both use a folded `>-` scalar |
 | S-2 | `name` 1–64 chars, `[a-z0-9-]`, no leading, trailing or double hyphen, matches directory [SPEC] | PASS | `office-document-regression`, `show-office-changes` |
-| S-3 | `description` 1–1024 chars, says what and when [SPEC]; listing truncates at 1,536 [SKL]; no `<`/`>` [SKL] | PASS | 551 and 414 chars; no angle brackets |
+| S-3 | `description` 1–1024 chars, says what and when [SPEC]; listing truncates at 1,536 [SKL]; no `<`/`>` [SKL] | PASS | 722 and 414 chars; no angle brackets |
 | S-4 | `compatibility` ≤ 500 chars [SPEC] | PASS | 134 and 91 chars |
 | S-5 | Only portable keys (`name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools`) [SKL] | PASS | `name`, `description`, `license`, `compatibility` |
-| S-6 | Exact spelling `SKILL.md`; body < 500 lines; references one level deep [CHK][SPEC] | PASS | 171 and 92 lines (enforced by test) |
+| S-6 | Exact spelling `SKILL.md`; body < 500 lines; references one level deep [CHK][SPEC] | PASS | 328 and 79 lines (enforced by test) |
 | S-7 | No `!` inline shell lines and no hooks in skills [CHK] | PASS | |
 
 No frontmatter change was needed.
@@ -276,7 +286,7 @@ README, not typed in [SUB].
 | --- | --- |
 | Name | `templategate` |
 | Display name | `TemplateGate` |
-| Description | Edit existing .xlsx/.xlsm/.xls/.docx files on a copy and verify them with templategate check before delivering; on request, show what changed in a marked review copy |
+| Description | Edit existing .xlsx/.xlsm/.xls/.docx files on a copy and verify with TemplateGate that the work was done and nothing else changed before delivering; on request, show what changed in a marked review copy |
 | Author | TemplateGate contributors |
 | Icon | `./assets/logo.svg` (PNG fallback: `./assets/logo-512.png`) |
 | Privacy policy | https://github.com/kousunh/TemplateGate#privacy |
@@ -288,11 +298,11 @@ README, not typed in [SUB].
 
 **Longer description (if the form or reviewer asks for one)**
 
-> Two skills for existing Office documents. office-document-regression edits an .xlsx, .xlsm, .xls or .docx file on a copy and runs the templategate check against a policy before delivering it, so formulas, formatting, charts and everything outside the allowed edit stay intact; it never weakens the policy to make a failing check pass. show-office-changes writes a review copy with every change marked in place and listed, only when the user asks to see what changed. Both run the open-source templategate CLI (Python 3.10+) locally on the user's files; the plugin has no MCP server, collects no data and needs no account. The skills never install anything themselves: if the CLI is missing or too old, they stop and ask the user to install the pinned version from PyPI.
+> Two skills for existing Office documents. office-document-regression edits an .xlsx, .xlsm, .xls or .docx file on a copy. Before editing it declares the changes it needs and the facts the result must show; afterwards templategate verifies that the work was done, that the values are grounded in the task or the source files, and that formulas, formatting, charts and everything else stay intact. No policy has to be written first; a policy the user does have is always binding, and the skill never weakens it or rewrites its own declaration to make a failing run pass. A run checked only against the agent's own declaration is reported as a self-check, and anything that could not be checked is handed to the user as needing review. show-office-changes writes a review copy with every change marked in place and listed, only when the user asks to see what changed. Both run the open-source templategate CLI (Python 3.10+) locally on the user's files; the plugin has no MCP server, collects no data and needs no account. The skills never install anything themselves: if the CLI is missing or too old, they stop and ask the user to install the pinned version from PyPI.
 
 **Example prompts (three, for [POL §3E])**
 
-1. Update the quantities in this Excel quote and check nothing else changed.
+1. Update the quantities in this Excel quote from `order.xlsx` and check nothing else changed.
 2. Fill in the dates on this Word contract template, then verify it against `contract.policy.yaml`.
 3. Show me what changed between these two Word documents.
 

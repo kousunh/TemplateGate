@@ -55,6 +55,13 @@ Claude Code・Codex・ChatGPT などのAIエージェントは Excel / Word の�
 ([Laban, Schnabel & Neville, 2026](https://arxiv.org/abs/2604.15597))。
 検証は、エージェントの外側に置く必要があります。
 
+人間のポリシーがない場合でも、エージェントを何かに縛ることはできます。編集の
+**前に**エージェント自身が書く**宣言**です([ポリシーなしで使う](#ポリシーなしで使う-宣言してから検証する))。
+これはポリシーより弱い保証で、TemplateGate は結果のたびにそれを明示します。
+エージェント自身の宣言だけで判定した結果は「セルフチェック」です。ホストが
+編集前に宣言のダイジェストを記録していた場合にだけ「ピン留め済み」になります。
+人間のポリシーがあれば、それも必ず検査され、常に優先されます。
+
 ## インストール
 
 TemplateGate はコマンドラインツールです。プロジェクトの依存関係から隔離した
@@ -573,6 +580,116 @@ templategate review --baseline a.xlsx --candidate b.xlsx # 変更箇所に印を
 templategate snapshot file.docx                           # 構造スナップショットをJSON出力
 ```
 
+## ポリシーなしで使う: 宣言してから検証する
+
+先にポリシーを書くのが最も強い構成ですが、一回きりの依頼にはたいてい
+ポリシーがありません。その場合は、エージェントが編集の**前に**意図を書き出し、
+`verify` がその内容どおりかを判定します。
+
+```bash
+# 1. 編集前: 宣言を検査し、ダイジェストを出力
+templategate declare --baseline plan.xlsx --declaration task.declaration.yaml
+
+# 2. エージェントが「コピー」を編集
+
+# 3. 結果を検証
+templategate verify --baseline plan.xlsx --candidate plan.edited.xlsx \
+    --declaration task.declaration.yaml [--policy human.policy.yaml] [--pin sha256:…]
+```
+
+宣言の例([examples/excel-quantity-update.declaration.yaml](examples/excel-quantity-update.declaration.yaml)):
+
+```yaml
+version: 1
+task: |
+  計画表の数量を更新してください。管路Aの数量を120、管路Bを300に。
+target: excel
+
+allow:                    # 最小限の許可。ここにない変更はすべて拒否
+  - selector: "計画表!B4:B5"
+    attributes: [value]
+    kind: edit            # 使われなければ「作業漏れ」として FAIL
+    reason: "依頼にある2つの数量"
+
+require:                  # 編集後の文書が満たすべき事実
+  - id: qty-a
+    at: "計画表!B4"
+    equals: 120
+    evidence: {source: task, quote: "管路Aの数量を120"}
+  - id: qty-b
+    at: "計画表!B5"
+    equals: 300
+    evidence: {source: task, quote: "管路Bを300"}
+  - id: total-formula
+    at: "計画表!D8"
+    attribute: formula
+    from: {source: baseline, at: "計画表!D8"}
+
+review: []                # 機械的に確かめられない義務。1件でもあれば人の確認が必要
+```
+
+`verify` は次の4点を、すべて決定的に判定します。
+
+| 問い | 方法 |
+| --- | --- |
+| ほかの場所が変わっていないか | 宣言を厳格なポリシーに変換し、`check` と同じデフォルト拒否の評価にかけます。宣言では `review_only`、構造カテゴリの `ignore`、`*`、`attributes` の省略は書けません |
+| 作業は行われたか | `require` がすべて成り立ち、`kind: edit` の許可がすべて使われていること。手を付けていないコピーは FAIL です |
+| 値の出どころはどこか | `from` は資料の文書から値を読みます。`equals` / `contains` には、依頼文か資料にそのまま現れ、かつその値を含む引用が必要です |
+| 人間の決めたことに反していないか | `--policy` を付けると、従来の `check` もそのまま実行され、両方の合格が必要です。宣言はポリシーを狭めることしかできません |
+
+| 終了コード | status | 意味 |
+| --- | --- | --- |
+| 0 | `pass` | 上のすべてが成り立つ。その重みは `assurance`(`self` か `pinned`)が示します |
+| 1 | `fail` | 違反、満たされない要件、使われなかった edit 許可、ポリシー検査の不合格、破損した文書、一致しないピン |
+| 3 | `review` | 不合格はないが確かめられないものがある: 根拠のない値、読めない資料(PDF)、`review` の項目、`require` が空、どの `require` にも挙がっていないセルや段落の変更、宣言だけが許可している内容以外の変更(書式・画像・グラフ・シート) |
+| 2 | — | 実行できなかった: 宣言の誤り、パスの誤り |
+
+エージェントが自分で書いた許可が示すのは「その変更を意図した」ことであり、
+「正しい」ことではありません。そのため、値・数式・テキストの変更にはその
+場所を指す `require` が1つずつ必要です。事実として書けない変更(書式、画像、
+グラフ、構造)が合格になるのは、`--policy` で渡した人間のポリシーがそれを
+許可している場合だけです。
+
+`review` は合格ではなく、合格に変えるフラグもありません。ピンでも変わりません。
+ピンが示すのは「宣言が先にあり、変わっていない」ことで、確かめていない事実が
+正しいことではないからです。
+
+**セルフチェックとピン。** `declare` は、宣言・ベースライン・すべての資料
+ファイルから計算した `sha256:…` を出力します。ホストがこのダイジェストを
+エージェントの書き込めない場所に保存し、`--pin` で渡すと `assurance: pinned`
+になります。規則が編集より前に確定していた、という意味です。ピンがなければ
+`assurance: self` で、テキストレポートの見出しは `SELF-CHECK PASS` になります。
+それでも巻き添えの破損、作業漏れ、根拠のない値は検出できます。検出できないのは、
+エージェントが依頼を読み違えて、誤った内容を宣言した場合です。
+
+**複数ファイル。** 共通の宣言を1つと、全ファイルを列挙したマニフェストを用意します。
+
+```yaml
+version: 1
+declaration: shared.declaration.yaml
+cover: {dir: in, pattern: "*.xlsx"}   # 一致するファイルはすべて items に必要
+items:
+  - {baseline: in/a.xlsx, candidate: out/a.xlsx}
+  - {baseline: in/b.xlsx, candidate: out/b.xlsx,
+     declaration: b.declaration.yaml, reason: "7行目が1行多い"}
+  - {baseline: in/c.xlsx, candidate: out/c.xlsx,
+     unchanged: true, reason: "すでに最新"}
+```
+
+```bash
+templategate declare --batch manifest.yaml
+templategate verify  --batch manifest.yaml
+```
+
+スキップはありません。例外は「専用の宣言」か `unchanged`(差分ゼロであることを
+検証)のどちらかで、`reason` が必須です。例外は合否にかかわらずレポートに
+列挙されます。候補ファイルがなければその項目は FAIL、`cover` に一致するのに
+列挙されていないファイルがあればバッチ全体が FAIL です。バッチの結果は、最も
+悪い項目の結果になります。
+
+この設計の理由は [docs/agent-verification.md](docs/agent-verification.md)
+(英語)にまとめています。
+
 ## どの編集ツールが使えるか
 
 **検出という意味では、すべて使えます。** ゲートが判定するのはファイルで
@@ -663,16 +780,28 @@ if not result.passed:
 copy = templategate.review_copy("baseline.xlsx", "candidate.xlsx",
                                 lang="ja", mark="fill")
 print(copy.path, len(copy.changes))
+
+# ポリシーなし: 編集前に宣言し、編集後に検証
+sealed = templategate.declare("baseline.xlsx", "task.declaration.yaml")
+print(sealed.digest)                       # エージェントの手の届かない場所に保存
+outcome = templategate.verify("baseline.xlsx", "candidate.xlsx",
+                              "task.declaration.yaml",
+                              policy=None, pin=sealed.digest)
+print(outcome.status, outcome.assurance)   # pass | fail | review, self | pinned
 ```
 
 ## AIエージェント向け
 
 `plugins/templategate/skills/` に Agent Skill が2つ入っています。
 
-- `office-document-regression` — 「コピーを編集 → `templategate check` を
-  実行 → JSONレポートを解釈 → **FAILを通すためにポリシーを書き換えることは
-  絶対にしない**」という安全な作業手順をエージェントに教えます。Office 文書の
-  編集を頼むと**自動で発火**します。
+- `office-document-regression` — 「原本をコピー → 依頼と資料から宣言を書く →
+  `templategate declare` → コピーを編集 → `templategate verify` → 結果を
+  ありのまま報告(セルフチェック / ピン留め済みの合格 / 要確認 / 不合格)」
+  という安全な作業手順をエージェントに教えます。人間のポリシーがあれば必ず
+  `--policy` で渡します。**FAILを通すためにポリシーを書き換えることも、編集後に
+  宣言を書き直すことも絶対にしません。** Office 文書の編集を頼むと**自動で
+  発火**します。`verify` のない古い CLI では、人間のポリシーに対する
+  `templategate check` に切り替えます。
 - `show-office-changes` — 変更箇所に印を付け、修正点の一覧を付けた
   確認用の写しを作ります。「修正点を出して」のように**頼んだときだけ**動き
   (Claude Code では `/templategate:show-office-changes` でも呼べます)、
@@ -701,7 +830,7 @@ CLI が見つからない、または古ければ作業を止め、プラグイ�
 
 プロンプトの例:
 
-1. 「この Excel の見積書の数量を更新して、ほかが変わっていないか確認して」
+1. 「この Excel の見積書の数量を `order.xlsx` に合わせて更新して、ほかが変わっていないか確認して」
 2. 「この Word の契約書テンプレートに日付を記入して、`contract.policy.yaml` で検証して」
 3. 「この2つの Word 文書で何が変わったか見せて」
 

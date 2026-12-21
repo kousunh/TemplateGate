@@ -152,13 +152,23 @@ def check(
     target = detect_target(baseline)
     if detect_target(candidate) != target:
         raise ValueError("baseline and candidate must be the same document type")
+    _require_target(policy, target)
+    return _check_snapshots(baseline, candidate, policy, target,
+                            snapshot(baseline), snapshot(candidate), semantic_mode)
+
+
+def _require_target(policy: Policy, target: str) -> None:
     if policy.target not in ("auto", target):
         raise ValueError(
             f"policy targets {policy.target!r} but the documents are {target!r}"
         )
 
-    base_snap = snapshot(baseline)
-    cand_snap = snapshot(candidate)
+
+def _check_snapshots(baseline: str | Path, candidate: str | Path, policy: Policy,
+                     target: str, base_snap: dict, cand_snap: dict,
+                     semantic_mode: str | None) -> CheckResult:
+    """``check`` for documents already read, so ``verify`` reads them once."""
+    _require_target(policy, target)
     changes = _diff_snapshots(base_snap, cand_snap, target,
                               align=policy.mode == MODE_PAGE_EXTENSION)
     allowed, violations = evaluate(changes, policy)

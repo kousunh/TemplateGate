@@ -7,7 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Agent verification without a human policy. The agent writes a
+  *declaration* before editing (minimal `allow` permissions, `require` facts
+  with evidence, `review` items it cannot check); `templategate declare`
+  validates it against the baseline and prints a digest, and
+  `templategate verify` judges the edited copy: nothing else changed, the
+  work was done (an unused `edit` permission or an unmet requirement fails),
+  and each value is read from a source or quoted from the task. Python API:
+  `templategate.declare` / `templategate.verify`.
+- Results distinguish a self-check from a pinned run (`assurance: self` /
+  `pinned`, via `--pin`), and add a third status, `review` (exit code 3), for
+  runs where nothing failed but something could not be checked. It is never
+  reported as a pass.
+- A permission alone never passes a change: content that changed without a
+  requirement naming that place, and any change outside content (format,
+  images, charts, structure) that no human policy allows, give `review`.
+- `--policy` on `verify` runs the existing `check` as well; both must pass,
+  so a declaration can only narrow a human policy. `check` itself, its exit
+  codes and its JSON are unchanged.
+- Batch verification (`declare --batch` / `verify --batch`) from a manifest.
+  Per-file exceptions (an own declaration, or `unchanged`) need a reason, are
+  still verified and are always listed; there is no skip. A policy named in
+  the manifest cannot be replaced with `--policy`, and an item whose baseline
+  and candidate are the same file is rejected.
+- The `office-document-regression` skill now follows declare → edit → verify,
+  keeps a human policy binding, and falls back to `check` on a CLI without
+  `verify`. `docs/agent-verification.md` records the design and its limits.
+
 ### Changed
+
+- Plugin descriptions and listing texts describe the declared workflow.
 
 - The plugin moved from the repository root to `plugins/templategate/`, with
   its own README and licence copy, and the skills moved with it from
