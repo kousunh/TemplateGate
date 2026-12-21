@@ -12,7 +12,9 @@ except PackageNotFoundError:  # running from a source checkout, not installed
 from .api import check, detect_target, diff, snapshot
 from .core.model import Change, CheckResult, SemanticFinding, Violation
 from .core.policy import Policy, PolicyError, load_policy
+from .declaration import Declaration, DeclarationError, load_declaration
 from .review import ReviewResult, review_copy
+from .verify import VerifyResult, declare, verify
 
 __all__ = [
     "__version__",
@@ -29,4 +31,10 @@ __all__ = [
     "load_policy",
     "review_copy",
     "ReviewResult",
+    "declare",
+    "verify",
+    "VerifyResult",
+    "Declaration",
+    "DeclarationError",
+    "load_declaration",
 ]

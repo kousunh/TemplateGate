@@ -34,10 +34,43 @@ body and in `compatibility`). The tests enforce all of it. Claude Code pins
 installed plugins to `version`, so an unbumped release keeps users on cached
 skills.
 
+## Agent verification (unreleased)
+
+`office-document-regression` now runs `templategate declare` and
+`templategate verify`. What that changes for a submission:
+
+- **Order of release.** The skills pin the CLI at the version in
+  `pyproject.toml`, and that is still `0.3.1`, which has no `verify`. On that
+  CLI the skill detects the missing command and uses its policy-only route,
+  so nothing breaks, but the listing would describe a workflow users cannot
+  get. Release first (bump `pyproject.toml`, both manifests and both
+  `SKILL.md` pins, as below), then submit or update from that tag.
+- **Listing texts.** `description` (both manifests and the Claude
+  marketplace), `interface.longDescription`, the plugin README and the first
+  example prompt were rewritten. The paste-ready copies in
+  [submission/claude-directory-checklist.md](submission/claude-directory-checklist.md)
+  and [submission/openai-directory-checklist.md](submission/openai-directory-checklist.md)
+  match the manifests. `shortDescription` and `defaultPrompt` are unchanged.
+- **Claims a reviewer can test.** The listing says a run checked against the
+  agent's own declaration is reported as a self-check, and that unchecked
+  items are handed over as needing review. Both are behaviours of the CLI
+  (`assurance: self`, exit code 3), covered by its tests, and the skill's
+  wording is pinned in `tests/test_agent_docs.py`.
+- **Unchanged.** Two skills, no new files in the plugin folder, no hooks, MCP
+  servers or scripts; still nothing installed by the plugin and nothing sent
+  anywhere. The data-handling answers stand: a declaration and a batch
+  manifest are local files the agent writes next to the user's documents.
+- **Manual check to add** before submitting: in a fresh install, ask for an
+  edit with no policy present and confirm the agent declares before editing,
+  reports `self-check`, and hands over a `needs review` list when a value
+  comes from a PDF.
+
+Design and limits: [agent-verification.md](agent-verification.md).
+
 ## Validation
 
 ```bash
-python -m pytest -q tests/test_skill_packaging.py   # manifests, skills, ZIP
+python -m pytest -q tests/test_skill_packaging.py tests/test_agent_docs.py   # manifests, skills, ZIP, documented workflow
 claude plugin validate --strict --profile directory plugins/templategate   # Claude plugin, directory checks
 claude plugin validate --strict .claude-plugin/marketplace.json   # Claude marketplace
 python tools/build_plugin_zip.py                    # dist/templategate-plugin-<version>.zip

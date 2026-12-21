@@ -18,6 +18,16 @@ Status key:
 - **GAP**: missing or wrong; the fix is either applied below or proposed.
 - **DECIDE**: a decision for the maintainer.
 
+> **Update (branch `feat/agent-verification`, unreleased).** The
+> `office-document-regression` skill now follows declare → edit → verify, and
+> the description, long description and first example prompt below were
+> rewritten to match. The skill needs a CLI that has `templategate verify`;
+> `0.3.1` on PyPI does not, and with it the skill falls back to the policy
+> route. **Submit or update the listing only from the release that ships
+> `verify`**, after its version and pins are bumped. See "Agent verification"
+> in [plugin-submission.md](../plugin-submission.md). No component was added:
+> still two skills, no hooks, MCP servers or scripts, nothing sent anywhere.
+
 ## Sources
 
 All pages were read on 2026-12-18. The old `/codex/...` and `/apps-sdk/...`
@@ -206,13 +216,14 @@ Choose **Skills only**.
 | Terms of service URL | Leave blank (optional for skills-only metadata). |
 | Starter prompts | `Update the quantities in this Excel quote and check nothing else changed`<br>`Show me what changed between these two Word documents` |
 | Release notes | `0.3.1 adds two directory skills. office-document-regression checks edits on a copy against a policy. show-office-changes marks and lists changes on request. Both use the local CLI and prompt the user to install the pinned version when needed.` |
+| Release notes (next version, draft; replace `X.Y.Z`) | `X.Y.Z: office-document-regression no longer needs a policy written first. It declares the intended changes and required facts before editing, then verifies that the work was done and nothing else changed. A policy you have stays binding. Results say whether they are a self-check, and anything that could not be checked is listed for review.` |
 | Countries / translations | leave the defaults (all countries; English) |
 | Policy attestations | confirm only after D1 and D2 are done |
 
 Long description:
 
 ```
-Two skills for existing Office documents. office-document-regression edits an .xlsx, .xlsm, .xls or .docx file on a copy and runs the templategate check against a policy before delivering it, so formulas, formatting, charts and everything outside the allowed edit stay intact; it never weakens the policy to make a failing check pass. show-office-changes writes a review copy with every change marked in place and listed, only when the user asks to see what changed. Both run the open-source templategate CLI (Python 3.10+) locally on the user's files; the plugin has no MCP server, collects no data and needs no account. The skills never install anything themselves: if the CLI is missing or too old, they stop and ask the user to install the pinned version from PyPI.
+Two skills for existing Office documents. office-document-regression edits an .xlsx, .xlsm, .xls or .docx file on a copy. Before editing it declares the changes it needs and the facts the result must show; afterwards templategate verifies that the work was done, that the values are grounded in the task or the source files, and that formulas, formatting, charts and everything else stay intact. No policy has to be written first; a policy the user does have is always binding, and the skill never weakens it or rewrites its own declaration to make a failing run pass. A run checked only against the agent's own declaration is reported as a self-check, and anything that could not be checked is handed to the user as needing review. show-office-changes writes a review copy with every change marked in place and listed, only when the user asks to see what changed. Both run the open-source templategate CLI (Python 3.10+) locally on the user's files; the plugin has no MCP server, collects no data and needs no account. The skills never install anything themselves: if the CLI is missing or too old, they stop and ask the user to install the pinned version from PyPI.
 ```
 
 ## Before pressing Submit

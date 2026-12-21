@@ -1,6 +1,6 @@
 """TemplateGate command-line interface.
 
-Exit codes: 0 = PASS, 1 = FAIL, 2 = execution/configuration error.
+Exit codes: 0 = PASS, 1 = FAIL, 2 = execution/configuration error, 3 = review.
 
 A document that opens as a package but has lost a part it still references is
 damage, not an error: `check` reports the missing parts and exits 1, because
@@ -55,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
             "  0  the candidate obeys the policy\n"
             "  1  it does not, or the document is damaged\n"
             "  2  the tool could not run the check (bad policy, unreadable file)\n"
+            "  3  verification needs human review\n"
             "\n"
             "Start with:  templategate init --target excel"
         ),
@@ -64,6 +65,22 @@ def main(argv: list[str] | None = None) -> int:
 
     baseline_help = "the original, untouched document (the edit's starting point)"
     candidate_help = "the edited document to judge"
+
+    p_declare = sub.add_parser("declare", help="validate and seal a declaration before editing")
+    p_verify = sub.add_parser("verify", help="verify an edit against a declaration")
+    for command in (p_declare, p_verify):
+        inputs = command.add_mutually_exclusive_group(required=True)
+        inputs.add_argument("--baseline", metavar="FILE", help=baseline_help)
+        inputs.add_argument("--batch", metavar="MANIFEST", help="verify a set of documents")
+        command.add_argument("--declaration", metavar="FILE", help="required with --baseline")
+    p_declare.add_argument("--json", action="store_true", help="output digest and warnings as JSON")
+    p_verify.add_argument("--candidate", metavar="FILE", help=candidate_help)
+    p_verify.add_argument("--policy", metavar="FILE", help="also enforce this trusted policy")
+    p_verify.add_argument("--pin", metavar="DIGEST", help="digest saved before editing")
+    p_verify.add_argument("--report", choices=["text", "json"], default="text")
+    p_verify.add_argument("--output", metavar="FILE", help="write the report to a file")
+    p_verify.add_argument("--semantic", choices=["off", "review", "gate"],
+                          help="override the policy's semantic mode")
 
     p_check = sub.add_parser(
         "check", help="check a candidate against a baseline using a policy",
@@ -219,7 +236,47 @@ def _language(args: argparse.Namespace) -> str:
     return normalise(os.environ.get("TEMPLATEGATE_LANG"))
 
 
+def _verification(args: argparse.Namespace) -> int:
+    from .batch import declare_batch, verify_batch
+    from .reporters.verify_reporter import render
+    from .verify import declare, verify
+
+    candidate = getattr(args, "candidate", None)
+    if args.batch is not None:
+        if args.declaration is not None or candidate is not None:
+            raise ValueError("--batch cannot be combined with --declaration or --candidate")
+    elif not args.declaration or (args.command == "verify" and not candidate):
+        raise ValueError("--baseline requires --declaration and, for verify, --candidate")
+
+    if args.command == "declare":
+        sealed = (declare_batch(args.batch) if args.batch is not None
+                  else declare(args.baseline, args.declaration))
+        if args.json:
+            print(json.dumps({"digest": sealed.digest, "warnings": sealed.warnings},
+                             ensure_ascii=False, indent=2))
+        else:
+            print(sealed.digest)
+            for warning in sealed.warnings:
+                print(f"Warning: {warning}", file=sys.stderr)
+        return 0
+
+    options = dict(policy=args.policy, pin=args.pin, semantic_mode=args.semantic)
+    result = (verify_batch(args.batch, **options) if args.batch is not None
+              else verify(args.baseline, candidate, args.declaration, **options))
+    data = result.to_dict()
+    report = (json.dumps(data, ensure_ascii=False, indent=2, default=str)
+              if args.report == "json" else render(data, pin=args.pin))
+    if args.output:
+        Path(args.output).write_text(report, encoding="utf-8")
+    else:
+        print(report)
+    return result.exit_code
+
+
 def _dispatch(args: argparse.Namespace) -> int:
+    if args.command in ("declare", "verify"):
+        return _verification(args)
+
     if args.command == "check":
         lang = _language(args)
         t = Translator(lang)
