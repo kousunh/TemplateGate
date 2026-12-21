@@ -1,16 +1,42 @@
 # Reading a TemplateGate report
 
-Read this when `templategate check` exits `1` (FAIL) and you need to know what
-a violation means before deciding how to react.
+Read this when `templategate verify` or `templategate check` does not exit
+`0` and you need to know what an entry means before deciding how to react.
 
 ## Contents
 
+- The verify report
 - Where to look in the JSON
 - One broken cell, several entries
 - `package#` violations: parts that went missing
 - A damaged candidate
 - `markup` violations
 - What the check can see
+
+## The verify report
+
+`status` is `pass`, `fail` or `review`; the worst finding wins. `assurance`
+is `self` (you wrote the declaration and nobody recorded it beforehand) or
+`pinned` (the digest the host recorded matches). Read these lists in order:
+
+| Field | What an entry means | What to do |
+| --- | --- | --- |
+| `binding[]` | The `--pin` digest does not match: the declaration, the baseline or a source changed after it was recorded | Stop and tell the user. Do not re-pin |
+| `violations[]` | A change your declaration does not allow | Same as a policy violation; see the sections below |
+| `policy` | The human policy's own check result; `passed: false` fails the run whatever you declared | Read its `violations[]`. Never touch the policy |
+| `requirements[]` `status: unmet` | A required fact is not in the candidate; `expected` and `actual` show the gap | The work is missing or wrong. Redo the edit |
+| `requirements[]` `status: unresolved` | The fact holds no evidence the tool can check | Not a failure. Hand the entry to the user |
+| `permissions[]` `status: unused`, `kind: edit` | You declared an edit and made no change there | A no-op. Do the work, or, if the task needed no change, start over with a declaration that does not ask for one |
+| `review[]` | Obligations you declared as not checkable, and what the tool adds: changed content that no requirement names, and changes outside content (format, images, charts, structure) that only your declaration permits | Hand the list to the user. Do not add requirements afterwards to clear it |
+
+`already_met: true` on a requirement means the baseline already satisfied
+it; that is fine. An empty `require` list gives `review`, because nothing
+shows the work was done.
+
+In a batch report each entry of `items[]` carries one such result, plus
+`exception` (`declaration` or `unchanged`) and its `reason`. `unlisted[]`
+names files the manifest's `cover` rule found on disk that no item mentions:
+work that was never declared.
 
 ## Where to look in the JSON
 
