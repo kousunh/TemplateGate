@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 ### Added
 
 - Agent verification without a human policy. The agent writes a
@@ -35,6 +37,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `office-document-regression` skill now follows declare → edit → verify,
   keeps a human policy binding, and falls back to `check` on a CLI without
   `verify`. `docs/agent-verification.md` records the design and its limits.
+- Excel review copies count changed cells apart from list entries, and count
+  four facts above the list: cells that lost their formula, cells whose
+  formula changed, cells now showing an error, and sheets removed. A cell is
+  also given its own name where the sheet leaves only one reading.
+- `review` measures which charts, shapes and other parts of the edited
+  workbook are missing from the saved Excel copy, and names them in the list
+  sheet and the command output. Python API: `ReviewResult.fidelity`.
+- Word review copies list first, and count apart, every change whose mark in
+  the text is not confirmed, and name the numbers that differ in a changed
+  passage.
 
 ### Changed
 
@@ -329,7 +341,8 @@ Initial release.
 - GitHub Action in `action/` and an agent skill in
   `skills/office-document-regression/`.
 
-[Unreleased]: https://github.com/kousunh/TemplateGate/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/kousunh/TemplateGate/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/kousunh/TemplateGate/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/kousunh/TemplateGate/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kousunh/TemplateGate/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/kousunh/TemplateGate/compare/v0.1.3...v0.2.0

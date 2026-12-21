@@ -356,7 +356,7 @@ def test_paste_ready_listing_texts_match_the_manifests():
 
 def test_submission_notes_hold_the_listing_until_verify_is_released():
     body = text(SUBMISSION)
-    assert "## Agent verification (unreleased)" in body
+    assert "## Agent verification (since 0.4.0)" in body
     assert "Release first" in body
     for checklist in (CLAUDE_CHECKLIST, OPENAI_CHECKLIST):
         assert "only from the release that ships\n> `verify`" in text(checklist)

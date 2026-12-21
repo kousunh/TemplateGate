@@ -7,13 +7,13 @@
 > `.codex-plugin/`, `.agents/skills/` or `assets/logo.svg` describe the audited
 > layout; see [plugin-submission.md](../plugin-submission.md) for the current one.
 
-> **Update (branch `feat/agent-verification`, unreleased).** The
+> **Update (released in `0.4.0`).** The
 > `office-document-regression` skill now follows declare → edit → verify, and
 > the description, long description and first example prompt below were
 > rewritten to match. The skill needs a CLI that has `templategate verify`;
 > `0.3.1` on PyPI does not, and with it the skill falls back to the policy
 > route. **Submit or update the listing only from the release that ships
-> `verify`**, after its version and pins are bumped. See "Agent verification"
+> `verify`** (`v0.4.0` or later). See "Agent verification"
 > in [plugin-submission.md](../plugin-submission.md). No component was added:
 > still two skills, no hooks, MCP servers or scripts, nothing sent anywhere.
 
@@ -123,7 +123,7 @@ committed. Committing one would get the submission **held**.
 | M-3 | Name not taken by another organization's plugin [CHK][SUB] | DECIDE | Can only be checked in the portal ("Already submitted by another organization") |
 | M-4 | `name`/`displayName`/`author.name` not mistakable for an existing brand; one script, no look-alike characters [CHK] | PASS | `TemplateGate` / `TemplateGate contributors`. Do a quick trademark search if unsure |
 | M-5 | Component keys spelled as in the reference, not inside `experimental` [CHK] | PASS | Only `skills` |
-| M-6 | `description`, `author`, `version` set [CHK] | PASS | `0.3.1` (raised from `0.3.0` by the release commit); always matching `pyproject.toml` (enforced by test) |
+| M-6 | `description`, `author`, `version` set [CHK] | PASS | `0.4.0`; always matching `pyproject.toml` (enforced by test) |
 | M-7 | Component paths start with `./` and resolve inside the plugin [REF] | PASS | `"skills": "./.agents/skills/"`. A custom `skills` path is *added to* the default `skills/` scan [REF]. No `skills/` dir exists, so nothing loads twice |
 | M-8 | Listing fields read by the directory: `icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl` [REF] | FIXED | Added `"icon": "./assets/logo.svg"` (256×256 square SVG, 434 bytes). SVG is an allowed file type ("text files, SVG included" [CHK]), but [REF] sets no format for `icon` (its example is `./logo.png`), so nothing guarantees the directory renders an SVG icon. If the listing shows no icon, switch `icon` to the PNG fallback `./assets/logo-512.png`. Added `"privacyPolicyUrl": "https://github.com/kousunh/TemplateGate#privacy"` (P-D). No terms of service (none needed) |
 | M-9 | `displayName` (optional, any casing) [REF] | FIXED | Added `"displayName": "TemplateGate"` to match the Codex `interface.displayName` |
@@ -277,8 +277,8 @@ README, not typed in [SUB].
 | Field | Value |
 | --- | --- |
 | Repository | `kousunh/TemplateGate` |
-| Plugin path | *(leave empty: the plugin is the repository root)* |
-| Branch or tag | `v0.3.1` (see V-2). **Not `v0.3.0`** |
+| Plugin path | `plugins/templategate` |
+| Branch or tag | `v0.4.0`. **Not `v0.3.0` or `v0.3.1`** |
 
 **Listing (from `plugin.json`, for checking what the portal shows)**
 

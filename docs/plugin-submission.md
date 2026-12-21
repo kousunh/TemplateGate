@@ -34,17 +34,14 @@ body and in `compatibility`). The tests enforce all of it. Claude Code pins
 installed plugins to `version`, so an unbumped release keeps users on cached
 skills.
 
-## Agent verification (unreleased)
+## Agent verification (since 0.4.0)
 
 `office-document-regression` now runs `templategate declare` and
 `templategate verify`. What that changes for a submission:
 
-- **Order of release.** The skills pin the CLI at the version in
-  `pyproject.toml`, and that is still `0.3.1`, which has no `verify`. On that
-  CLI the skill detects the missing command and uses its policy-only route,
-  so nothing breaks, but the listing would describe a workflow users cannot
-  get. Release first (bump `pyproject.toml`, both manifests and both
-  `SKILL.md` pins, as below), then submit or update from that tag.
+- **Order of release.** `verify` ships in `0.4.0`, and the skills pin that
+  version. `0.3.1` has no `verify`; on it the skill would use its policy-only
+  route. Release first, then submit or update from tag `v0.4.0` or later.
 - **Listing texts.** `description` (both manifests and the Claude
   marketplace), `interface.longDescription`, the plugin README and the first
   example prompt were rewritten. The paste-ready copies in

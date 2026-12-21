@@ -18,13 +18,13 @@ Status key:
 - **GAP**: missing or wrong; the fix is either applied below or proposed.
 - **DECIDE**: a decision for the maintainer.
 
-> **Update (branch `feat/agent-verification`, unreleased).** The
+> **Update (released in `0.4.0`).** The
 > `office-document-regression` skill now follows declare → edit → verify, and
 > the description, long description and first example prompt below were
 > rewritten to match. The skill needs a CLI that has `templategate verify`;
 > `0.3.1` on PyPI does not, and with it the skill falls back to the policy
 > route. **Submit or update the listing only from the release that ships
-> `verify`**, after its version and pins are bumped. See "Agent verification"
+> `verify`** (`v0.4.0` or later). See "Agent verification"
 > in [plugin-submission.md](../plugin-submission.md). No component was added:
 > still two skills, no hooks, MCP servers or scripts, nothing sent anywhere.
 
@@ -89,7 +89,7 @@ stricter rule:
 | # | Field | Status | Evidence |
 | --- | --- | --- | --- |
 | B1 | `name` `templategate` | PASS | ≤64 characters, ASCII letters and hyphens (ERR). The longest combined name, `templategate:office-document-regression`, is 39 characters, within the 64 limit. |
-| B2 | `version` `0.3.1` | PASS | Semver, required for Codex (SUBMIT). |
+| B2 | `version` `0.4.0` | PASS | Semver, required for Codex (SUBMIT). |
 | B3 | `description` (165 characters) | PASS | ≤1,024 (ERR). |
 | B4 | `author.name`, `homepage`, `repository`, `license`, `keywords` (5) | PASS | `author.name` ≤120. URLs are HTTPS. `keywords` ≤25 (SUBMIT). |
 | B5 | Paths start with `./` and stay inside the plugin root | PASS | BUILD and ERR `branding_asset_path_missing_root_prefix`. |
@@ -197,7 +197,7 @@ instructions) are implemented. Public access still needs the D1 check.
 
 ## Portal fields: text to paste
 
-After the 0.3.1 version bump, build `dist/templategate-plugin-0.3.1.zip`
+Build `dist/templategate-plugin-0.4.0.zip`
 from a clean release checkout with `python tools/build_plugin_zip.py`.
 Choose **Skills only**.
 
@@ -215,8 +215,7 @@ Choose **Skills only**.
 | Privacy policy URL | `https://github.com/kousunh/TemplateGate#privacy` (verify D1 first) |
 | Terms of service URL | Leave blank (optional for skills-only metadata). |
 | Starter prompts | `Update the quantities in this Excel quote and check nothing else changed`<br>`Show me what changed between these two Word documents` |
-| Release notes | `0.3.1 adds two directory skills. office-document-regression checks edits on a copy against a policy. show-office-changes marks and lists changes on request. Both use the local CLI and prompt the user to install the pinned version when needed.` |
-| Release notes (next version, draft; replace `X.Y.Z`) | `X.Y.Z: office-document-regression no longer needs a policy written first. It declares the intended changes and required facts before editing, then verifies that the work was done and nothing else changed. A policy you have stays binding. Results say whether they are a self-check, and anything that could not be checked is listed for review.` |
+| Release notes | `0.4.0: office-document-regression no longer needs a policy written first. It declares the intended changes and required facts before editing, then verifies that the work was done and nothing else changed. A policy you have stays binding. Results say whether they are a self-check, and anything that could not be checked is listed for review.` |
 | Countries / translations | leave the defaults (all countries; English) |
 | Policy attestations | confirm only after D1 and D2 are done |
 
@@ -231,7 +230,7 @@ Two skills for existing Office documents. office-document-regression edits an .x
 1. Confirm public access to the privacy policy (D1), select the verified
    identity (C4, D2), check permissions (D3) and test both desktop workflows
    (D5). Confirm the manifests and skill install instructions match the
-   published 0.3.1 CLI.
+   published 0.4.0 CLI.
 2. Build the ZIP from a clean checkout: `python tools/build_plugin_zip.py`.
 3. Run `python -m pytest -q tests/test_skill_packaging.py`.
 4. Upload the ZIP, wait for the metadata and skill scans (up to 2 hours), and
