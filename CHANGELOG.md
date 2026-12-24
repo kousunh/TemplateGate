@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-25
+
+### Fixed
+
+- The comment boxes `templategate review` adds to changed Excel cells are now
+  sized to their full text, counting the lines that wrap, so nothing is cut
+  off at the bottom. The height was based on line breaks alone and capped.
+  Comments already in the workbook, which came out at a small default size,
+  are sized the same way.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added
@@ -341,7 +351,8 @@ Initial release.
 - GitHub Action in `action/` and an agent skill in
   `skills/office-document-regression/`.
 
-[Unreleased]: https://github.com/kousunh/TemplateGate/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/kousunh/TemplateGate/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/kousunh/TemplateGate/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kousunh/TemplateGate/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/kousunh/TemplateGate/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/kousunh/TemplateGate/compare/v0.2.0...v0.3.0

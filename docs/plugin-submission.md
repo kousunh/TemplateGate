@@ -39,9 +39,10 @@ skills.
 `office-document-regression` now runs `templategate declare` and
 `templategate verify`. What that changes for a submission:
 
-- **Order of release.** `verify` ships in `0.4.0`, and the skills pin that
-  version. `0.3.1` has no `verify`; on it the skill would use its policy-only
-  route. Release first, then submit or update from tag `v0.4.0` or later.
+- **Order of release.** `verify` ships since `0.4.0`, and the skills pin the
+  current version (`0.4.1`). `0.3.1` has no `verify`; on it the skill would
+  use its policy-only route. Release first, then submit or update from tag
+  `v0.4.0` or later.
 - **Listing texts.** `description` (both manifests and the Claude
   marketplace), `interface.longDescription`, the plugin README and the first
   example prompt were rewritten. The paste-ready copies in

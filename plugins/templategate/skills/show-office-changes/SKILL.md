@@ -9,8 +9,8 @@ description: >-
   Not an automatic step after an edit, and not for making the edit itself.
 license: MIT
 compatibility: >-
-  Requires the templategate CLI 0.4.0 or later, installed by the user beforehand
-  (Python 3.10+, `pip install templategate==0.4.0`), and a shell to run it.
+  Requires the templategate CLI 0.4.1 or later, installed by the user beforehand
+  (Python 3.10+, `pip install templategate==0.4.1`), and a shell to run it.
 ---
 
 # Show what changed in an Office document (TemplateGate)
@@ -27,7 +27,7 @@ templategate --version
 
 Accept the version pinned below or any newer version. If the CLI is missing
 or older, stop. Do not install or upgrade packages yourself. Ask the user to
-run `pip install templategate==0.4.0`. After they confirm, rerun
+run `pip install templategate==0.4.1`. After they confirm, rerun
 `templategate --version`. Continue only if you can verify that the installed
 version meets the minimum.
 

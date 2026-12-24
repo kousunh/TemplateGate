@@ -9,8 +9,10 @@ are only ever read.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from copy import copy
+from math import ceil
 from pathlib import Path
 from unicodedata import east_asian_width
 
@@ -53,6 +55,17 @@ _CALM = {"fill": "BDD7EE", "font": "0070C0", "border": "0070C0"}
 # (a merge across a whole block, say) only the top-left cell is marked.
 _MAX_RANGE_CELLS = 400
 
+# Note boxes, in pixels.  Excel shows a note in the workbook's Normal font, so
+# the rest is in ems of that.  The ratios were measured in Excel to be enough
+# for Calibri, MS PGothic, Yu Gothic and Meiryo; the file's font name cannot
+# pick between them, since Excel replaces a theme font by the reader's locale.
+_NOTE_WIDTHS = (300, 450, 600)
+_NOTE_TALL = 400
+_NOTE_PADDING = 10
+_NOTE_LINE_HEIGHT = 1.7
+_NOTE_WIDE = frozenset("WMmw%@")
+_NOTE_BROAD = frozenset("#&+=<>~^")
+
 
 def write_review(baseline: Path, candidate: Path, output: Path, *,
                  changes: list[Change], mark: str, t: Translator, overwrite: bool = False,
@@ -87,6 +100,7 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
         recalculated = all(change.recalculated for change in cell_changes)
         _mark(cell, mark, quiet if recalculated else colour)
         _annotate(cell, cell_changes, t)
+    _fit_comments(wb)
 
     _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, quiet, t)
     from tempfile import TemporaryDirectory
@@ -260,6 +274,60 @@ def _mark(cell, mark: str, colour: str | None) -> None:
         cell.border = Border(left=side, right=side, top=side, bottom=side)
 
 
+def _note_font_px(wb) -> int:
+    """Size of the Normal font, which Excel shows notes in, in pixels."""
+    fonts = [style.font for style in wb._named_styles if style.builtinId == 0]
+    size = next((font.size for font in [*fonts, *wb._fonts] if font and (font.size or 0) >= 1), 11)
+    return ceil(size * 96 / 72)
+
+
+def _char_width(ch: str) -> float:
+    """Width in ems, on the generous side."""
+    if ch in _NOTE_WIDE or east_asian_width(ch) in "WFA":
+        return 1.05
+    return 0.8 if ch.isupper() or ch in _NOTE_BROAD else 0.62
+
+
+def _wrapped_lines(text: str, columns: float) -> int:
+    """How many lines ``text`` takes in a box ``columns`` ems wide.
+
+    Excel breaks after spaces and hyphens.  A word that does not fit starts on
+    the next line, and is split there if it is wider than a line itself (a
+    formula without spaces).
+    """
+    count = 0
+    for line in text.splitlines() or [""]:
+        count += 1
+        used = 0.0
+        for word in re.findall(r"\s+|[^\s-]*-|[^\s-]+", line.expandtabs(8)):
+            widths = [_char_width(ch) for ch in word]
+            if used and used + sum(widths) > columns and not word.isspace():
+                count += 1
+                used = 0.0
+            for width in widths:
+                if used and used + width > columns:
+                    count += 1
+                    used = 0.0
+                used += width
+    return count
+
+
+def _comment_size(text: str, font_px: int) -> tuple[int, int]:
+    """Width and height in pixels of a note box that shows all of ``text``.
+
+    Excel does not grow a note to fit when the file is opened, so the size is
+    estimated here, on the generous side.  A long note gets a wider box first;
+    past the widest one only the height grows, without a limit, because a cut
+    note hides the change it is there to show.
+    """
+    for width in _NOTE_WIDTHS:
+        lines = _wrapped_lines(text, (width - _NOTE_PADDING) / font_px)
+        height = _NOTE_PADDING + lines * ceil(_NOTE_LINE_HEIGHT * font_px)
+        if height <= _NOTE_TALL:
+            break
+    return width, height
+
+
 def _annotate(cell, changes: list[Change], t: Translator) -> None:
     recalculated = all(change.recalculated for change in changes)
     lines = [t("review.recalculated.note" if recalculated else "review.note.title")]
@@ -274,10 +342,17 @@ def _annotate(cell, changes: list[Change], t: Translator) -> None:
     existing = cell.comment
     if existing is not None and existing.text:
         text = existing.text.rstrip() + "\n\n" + text
-    comment = Comment(ILLEGAL_CHARACTERS_RE.sub("", text), "TemplateGate")
-    comment.width = 300
-    comment.height = min(60 + 18 * text.count("\n"), 400)
-    cell.comment = comment
+    cell.comment = Comment(ILLEGAL_CHARACTERS_RE.sub("", text), "TemplateGate")
+
+
+def _fit_comments(wb) -> None:
+    """Size every note, the workbook's own too: loading drops their sizes."""
+    font_px = _note_font_px(wb)
+    for ws in wb.worksheets:
+        for cell in ws._cells.values():
+            comment = cell.comment
+            if comment is not None:
+                comment.width, comment.height = _comment_size(comment.text, font_px)
 
 
 # --- the list sheet ----------------------------------------------------------
