@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-25
+
+### Fixed
+
+- `templategate review` no longer writes a copy that Excel reports as damaged
+  when the workbook links to other workbooks. Current Excel versions store two
+  relationships per external link, and the copy could keep the wrong one,
+  leaving the link without its target. OLE links came out empty, with the same
+  result. External links are now copied over from the file as they are.
+
 ## [0.4.1] - 2026-12-25
 
 ### Fixed
@@ -351,7 +361,8 @@ Initial release.
 - GitHub Action in `action/` and an agent skill in
   `skills/office-document-regression/`.
 
-[Unreleased]: https://github.com/kousunh/TemplateGate/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/kousunh/TemplateGate/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/kousunh/TemplateGate/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/kousunh/TemplateGate/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kousunh/TemplateGate/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/kousunh/TemplateGate/compare/v0.3.0...v0.3.1

@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
-from zipfile import BadZipFile, ZipFile
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 from ..core.messages import Translator
 
@@ -67,6 +67,64 @@ def _targets(archive: ZipFile, part: str, *, office_only: bool = False) -> dict[
     }
 
 
+def _workbook_part(archive: ZipFile) -> str:
+    documents = _targets(archive, "", office_only=True)
+    return next(iter(documents.values()), "xl/workbook.xml")
+
+
+def _rel_id(node: ET.Element) -> str | None:
+    return next((v for k, v in node.attrib.items() if k.endswith("}id")), None)
+
+
+def _rels_name(part: str) -> str:
+    folder, name = posixpath.split(part)
+    return posixpath.join(folder, "_rels", name + ".rels")
+
+
+def _external_links(archive: ZipFile) -> list[str]:
+    """Part names of the external links, in the order formulas number them."""
+    book = _workbook_part(archive)
+    root = _xml(archive, book)
+    if root is None:
+        return []
+    parts = _targets(archive, book)
+    return [parts.get(_rel_id(reference) or "", "") for reference in
+            root.findall("{*}externalReferences/{*}externalReference")]
+
+
+def restore_external_links(candidate: Path, saved: Path) -> None:
+    """Put the candidate's own external link parts back into the saved copy.
+
+    openpyxl keeps one relationship of a link, the first, though Excel may list
+    alternates of the path before the path itself, and drops OLE links.  Either
+    leaves a part Excel reports as damaged.  Nothing in these parts is edited
+    here, so the original bytes are right.
+    """
+    content: dict[str, bytes | None] = {}
+    with ZipFile(candidate) as source, ZipFile(saved) as copy:
+        originals, written = _external_links(source), _external_links(copy)
+        names = set(source.namelist())
+        if (not written or len(originals) != len(written)
+                or not names.issuperset(originals)):
+            return
+        for original, part in zip(originals, written):
+            content[part] = source.read(original)
+            rels = _rels_name(original)
+            content[_rels_name(part)] = source.read(rels) if rels in names else None
+
+    rebuilt = saved.with_name(saved.name + ".links")
+    try:
+        with ZipFile(saved) as copy, ZipFile(rebuilt, "w", ZIP_DEFLATED) as target:
+            for item in copy.infolist():
+                name = item.filename
+                data = content[name] if name in content else copy.read(item)
+                if data is not None:
+                    target.writestr(item, data)
+        rebuilt.replace(saved)
+    finally:
+        rebuilt.unlink(missing_ok=True)
+
+
 def _owners(archive: ZipFile, book: str) -> dict[str, list[str]]:
     """Follow internal dependencies, including media shared between sheets."""
     workbook = _xml(archive, book)
@@ -75,7 +133,7 @@ def _owners(archive: ZipFile, book: str) -> dict[str, list[str]]:
     targets = _targets(archive, book)
     sheets = {}
     for node in workbook.findall("{*}sheets/{*}sheet"):
-        rid = next((v for k, v in node.attrib.items() if k.endswith("}id")), None)
+        rid = _rel_id(node)
         if rid in targets and node.get("name"):
             sheets[targets[rid]] = node.attrib["name"]
 
@@ -153,8 +211,7 @@ def _classify(archive: ZipFile, name: str) -> tuple[str | None, tuple[str, ...]]
 
 def inventory(path: Path) -> list[Part]:
     with ZipFile(path) as archive:
-        documents = _targets(archive, "", office_only=True)
-        book = next(iter(documents.values()), "xl/workbook.xml")
+        book = _workbook_part(archive)
         owners = _owners(archive, book)
         parts = []
         for name in archive.namelist():

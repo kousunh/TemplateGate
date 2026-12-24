@@ -104,7 +104,7 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
 
     _add_list_sheet(wb, baseline, candidate, changes, links, mark, colour, quiet, t)
     from tempfile import TemporaryDirectory
-    from .fidelity import compare, inventory
+    from .fidelity import compare, inventory, restore_external_links
 
     def save_checked(temp: str) -> None:
         nonlocal result
@@ -120,6 +120,7 @@ def write_review(baseline: Path, candidate: Path, output: Path, *,
                 _add_fidelity_section(wb, expected, t)
 
         wb.save(temp)
+        restore_external_links(candidate, Path(temp))
         result = compare(candidate, Path(temp))
         if expected is not None and result != expected:
             raise ValueError(t("review.fidelity.changed"))

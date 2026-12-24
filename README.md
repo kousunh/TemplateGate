@@ -580,6 +580,10 @@ is not reported; printer settings, the thumbnail and custom document
 properties are not counted; a drawing part that cannot be read is counted as
 one part, without the shapes inside it.
 
+Links to other workbooks are carried over as they are. A link stored as a
+relative path points next to the copy, so with `--output` in another folder it
+leads there instead. Cells that read an OLE link may show `#REF!` in the copy.
+
 Other commands:
 
 ```bash
@@ -823,8 +827,8 @@ check fails), supported natively by Claude Code, Codex, ChatGPT / ChatGPT
 Work and a growing list of other agents (Gemini CLI, Cursor, GitHub
 Copilot, ...). The frontmatter `description` is the trigger, so no prompt or
 `AGENTS.md` wiring is needed. The skills run the
-`templategate` CLI, so install the package too (`pip install templategate==0.4.1`,
-Python 3.10+; `templategate[xls]==0.4.1` for legacy `.xls`; the version is the
+`templategate` CLI, so install the package too (`pip install templategate==0.4.2`,
+Python 3.10+; `templategate[xls]==0.4.2` for legacy `.xls`; the version is the
 one in `pyproject.toml`). That version or any newer one works. The skills
 never install it themselves: if the CLI is missing or older, they stop and
 ask you to run `pip install templategate==<version>` with the version the

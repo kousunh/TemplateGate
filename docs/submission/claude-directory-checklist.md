@@ -123,7 +123,7 @@ committed. Committing one would get the submission **held**.
 | M-3 | Name not taken by another organization's plugin [CHK][SUB] | DECIDE | Can only be checked in the portal ("Already submitted by another organization") |
 | M-4 | `name`/`displayName`/`author.name` not mistakable for an existing brand; one script, no look-alike characters [CHK] | PASS | `TemplateGate` / `TemplateGate contributors`. Do a quick trademark search if unsure |
 | M-5 | Component keys spelled as in the reference, not inside `experimental` [CHK] | PASS | Only `skills` |
-| M-6 | `description`, `author`, `version` set [CHK] | PASS | `0.4.1`; always matching `pyproject.toml` (enforced by test) |
+| M-6 | `description`, `author`, `version` set [CHK] | PASS | `0.4.2`; always matching `pyproject.toml` (enforced by test) |
 | M-7 | Component paths start with `./` and resolve inside the plugin [REF] | PASS | `"skills": "./.agents/skills/"`. A custom `skills` path is *added to* the default `skills/` scan [REF]. No `skills/` dir exists, so nothing loads twice |
 | M-8 | Listing fields read by the directory: `icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl` [REF] | FIXED | Added `"icon": "./assets/logo.svg"` (256×256 square SVG, 434 bytes). SVG is an allowed file type ("text files, SVG included" [CHK]), but [REF] sets no format for `icon` (its example is `./logo.png`), so nothing guarantees the directory renders an SVG icon. If the listing shows no icon, switch `icon` to the PNG fallback `./assets/logo-512.png`. Added `"privacyPolicyUrl": "https://github.com/kousunh/TemplateGate#privacy"` (P-D). No terms of service (none needed) |
 | M-9 | `displayName` (optional, any casing) [REF] | FIXED | Added `"displayName": "TemplateGate"` to match the Codex `interface.displayName` |
@@ -278,7 +278,7 @@ README, not typed in [SUB].
 | --- | --- |
 | Repository | `kousunh/TemplateGate` |
 | Plugin path | `plugins/templategate` |
-| Branch or tag | `v0.4.1`. **Not `v0.3.0` or `v0.3.1`** |
+| Branch or tag | `v0.4.2`. **Not `v0.3.0` or `v0.3.1`** |
 
 **Listing (from `plugin.json`, for checking what the portal shows)**
 

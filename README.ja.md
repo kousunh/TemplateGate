@@ -572,6 +572,11 @@ templategate review --baseline contract.docx --candidate contract.edited.docx
 プリンター設定、サムネイル、ユーザー設定のプロパティは数えません。読み取れ
 ない描画パーツは、中の図形を数えずに 1 個として数えます。
 
+ほかのブックへのリンクは、そのまま写しに引き継ぎます。相対パスで保存された
+リンクは写しのある場所が基準になるので、`--output` で別のフォルダに出すと、
+リンク先もそちらに変わります。OLE リンクを参照するセルは、写しでは `#REF!`
+と表示されることがあります。
+
 その他のコマンド:
 
 ```bash
@@ -813,8 +818,8 @@ Claude Code・Codex・ChatGPT / ChatGPT Work のほか、対応エージェン�
 増え続けています(Gemini CLI、Cursor、GitHub Copilot など)。frontmatter の
 `description` が引き金になるので、プロンプトや `AGENTS.md` への記述は不要です。
 スキルは `templategate` CLI を実行するので、パッケージも入れておいてください
-(`pip install templategate==0.4.1`、Python 3.10 以上。旧形式の `.xls` には
-`templategate[xls]==0.4.1`。バージョンは `pyproject.toml` の version です)。
+(`pip install templategate==0.4.2`、Python 3.10 以上。旧形式の `.xls` には
+`templategate[xls]==0.4.2`。バージョンは `pyproject.toml` の version です)。
 この版以上であれば動作します。スキルが自分でパッケージを入れることはありません。
 CLI が見つからない、または古ければ作業を止め、プラグインのリリース版に合わせた
 `pip install templategate==<バージョン>` を実行するよう案内します。
