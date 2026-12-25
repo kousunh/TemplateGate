@@ -27,8 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stored the current printer's own driver settings. The latter were already
   left out for `.xlsx`. Paper size, orientation, scale and margins are still
   compared.
-  Workbooks with charts can still report `charts` and `drawings` after a plain
-  save.
+  Workbooks with charts can still report `charts`, `drawings` and
+  `Workbook#records` after a plain save.
 
 ## [0.4.2] - 2026-12-25
 
