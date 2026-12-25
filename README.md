@@ -373,6 +373,10 @@ footers, page setup, defined names (including the print area), data
 validation, conditional formatting, notes, hyperlinks, external workbook
 links and the VBA project.
 
+In both formats, the print scale is left out when the sheet is set to fit to
+pages before and after: it has no effect then, and Excel rewrites it by itself.
+The printer driver's own settings (tray, duplex and the like) are not compared.
+
 Fingerprinted rather than itemised: pictures, shapes and textboxes, embedded
 charts, pivot tables, and every record the reader does not recognise. Losing
 or changing any of them fails the check, but the report names the sheet
@@ -827,8 +831,8 @@ check fails), supported natively by Claude Code, Codex, ChatGPT / ChatGPT
 Work and a growing list of other agents (Gemini CLI, Cursor, GitHub
 Copilot, ...). The frontmatter `description` is the trigger, so no prompt or
 `AGENTS.md` wiring is needed. The skills run the
-`templategate` CLI, so install the package too (`pip install templategate==0.4.2`,
-Python 3.10+; `templategate[xls]==0.4.2` for legacy `.xls`; the version is the
+`templategate` CLI, so install the package too (`pip install templategate==0.4.3`,
+Python 3.10+; `templategate[xls]==0.4.3` for legacy `.xls`; the version is the
 one in `pyproject.toml`). That version or any newer one works. The skills
 never install it themselves: if the CLI is missing or older, they stop and
 ask you to run `pip install templategate==<version>` with the version the

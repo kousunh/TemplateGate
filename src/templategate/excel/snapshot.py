@@ -471,12 +471,17 @@ def _header_footer(ws) -> dict:
 
 def _print_settings(ws) -> dict:
     ps, pm = ws.page_setup, ws.page_margins
+    # The switch between "scale to N%" and "fit to N pages" is stored apart
+    # from both numbers; a file that never set it means "off".
+    page = ws.sheet_properties.pageSetUpPr
     return {
+        "fit_to_page": bool(page is not None and page.fitToPage),
         "orientation": ps.orientation,
         "paper_size": ps.paperSize,
         "scale": ps.scale,
-        "fit_to_width": ps.fitToWidth,
-        "fit_to_height": ps.fitToHeight,
+        # Left out of the file means one page; 0 means "as many as needed".
+        "fit_to_width": 1 if ps.fitToWidth is None else ps.fitToWidth,
+        "fit_to_height": 1 if ps.fitToHeight is None else ps.fitToHeight,
         "print_area": str(ws.print_area) if ws.print_area else None,
         "print_title_rows": ws.print_title_rows,
         "print_title_cols": ws.print_title_cols,

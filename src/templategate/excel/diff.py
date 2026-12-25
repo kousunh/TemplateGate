@@ -575,13 +575,32 @@ def _diff_sheet(name: str, b: dict, c: dict, *,
                               old=b["header_footer"], new=c["header_footer"]))
 
     if b["print"] != c["print"]:
-        fields = ", ".join(sorted(
-            k for k in b["print"].keys() | c["print"].keys()
-            if b["print"].get(k) != c["print"].get(k)
-        ))
-        changes.append(Change(f"{sheet}#print", ATTR_PRINT_SETTINGS,
-                              detail=message("detail.print_settings_fields", fields=fields)))
+        delta = field_delta(_print_fields(b["print"]), _print_fields(c["print"]))
+        # While a sheet is fitted to pages its scale is not used for printing,
+        # and Excel rewrites the leftover number when it lays the pages out.
+        if b["print"].get("fit_to_page") and c["print"].get("fit_to_page"):
+            delta.pop("scale", None)
+        if delta:
+            old_fields, new_fields = delta_values(delta)
+            changes.append(Change(f"{sheet}#print", ATTR_PRINT_SETTINGS,
+                                  old=old_fields, new=new_fields,
+                                  detail=describe_delta(delta, "detail.print_settings",
+                                                        limit=None)))
     return changes
+
+
+def _print_fields(settings: dict) -> dict:
+    """Print settings with each margin under its own name.
+
+    Six long decimals in one value are cut short in a report, which can leave
+    a changed margin looking the same on both sides.
+    """
+    fields = dict(settings)
+    margins = fields.pop("margins", None)
+    if margins is not None:
+        sides = ("left", "right", "top", "bottom", "header", "footer")
+        fields.update(zip((f"margin_{side}" for side in sides), margins))
+    return fields
 
 
 def _short(value, limit: int = 200):

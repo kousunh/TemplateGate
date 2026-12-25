@@ -370,6 +370,10 @@ templategate check --baseline estimate.xls --candidate estimate.edited.xls \
 フッター、ページ設定、名前定義(印刷範囲を含む)、データの入力規則、
 条件付き書式、メモ、ハイパーリンク、外部ブックへのリンク、VBA プロジェクト。
 
+どちらの形式でも、前後とも「次のページ数に合わせて印刷」のシートでは拡大縮小率を
+比べません。印刷に使われず、Excel が自動で書き換える値のためです。
+プリンタードライバー固有の設定(給紙トレイ・両面印刷など)も比べません。
+
 個別にではなく指紋(ハッシュ)で比較するもの: 画像・図形・テキストボックス、
 埋め込みグラフ、ピボットテーブル、読込部が知らないすべてのレコード。どれかが
 消えたり変わったりすれば FAIL になりますが、レポートは画像単位ではなく
@@ -818,8 +822,8 @@ Claude Code・Codex・ChatGPT / ChatGPT Work のほか、対応エージェン�
 増え続けています(Gemini CLI、Cursor、GitHub Copilot など)。frontmatter の
 `description` が引き金になるので、プロンプトや `AGENTS.md` への記述は不要です。
 スキルは `templategate` CLI を実行するので、パッケージも入れておいてください
-(`pip install templategate==0.4.2`、Python 3.10 以上。旧形式の `.xls` には
-`templategate[xls]==0.4.2`。バージョンは `pyproject.toml` の version です)。
+(`pip install templategate==0.4.3`、Python 3.10 以上。旧形式の `.xls` には
+`templategate[xls]==0.4.3`。バージョンは `pyproject.toml` の version です)。
 この版以上であれば動作します。スキルが自分でパッケージを入れることはありません。
 CLI が見つからない、または古ければ作業を止め、プラグインのリリース版に合わせた
 `pip install templategate==<バージョン>` を実行するよう案内します。

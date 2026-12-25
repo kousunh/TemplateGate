@@ -90,4 +90,6 @@ formatting, fields, bookmarks, content controls, text boxes (`sdt<N>` /
 Editing through tracked changes hides nothing: a tracked insertion is text on
 the page, so it is reported as a `text` change and a `revision` change.
 Anything in a block that no named attribute covers is still compared, under
-`markup`. There is no way to make an edit that the report will not mention.
+`markup`. There is no way to make an edit that the report will not mention,
+apart from the unused print scale of a sheet that is fitted to pages both
+before and after, and the printer driver's own settings.

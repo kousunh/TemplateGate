@@ -1,6 +1,6 @@
 {
   "name": "templategate",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Edit existing .xlsx/.xlsm/.xls/.docx files on a copy and verify with TemplateGate that the work was done and nothing else changed before delivering; on request, show what changed in a marked review copy",
   "author": {
     "name": "TemplateGate contributors",

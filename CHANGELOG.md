@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-25
+
+### Fixed
+
+- Excel: switching "fit to page" on or off is now reported as a print settings
+  change, in `.xlsx` and `.xls` files. It went unnoticed when the page counts
+  and the scale stayed the same.
+- Excel: a different print scale is no longer reported when the sheet is fitted
+  to pages both before and after. The scale is not used for printing then, and
+  Excel rewrites it whenever it works out the page breaks again.
+- Excel: a print settings change now shows the old and new value of each
+  setting, such as `scale 86 -> 83`, instead of only the setting's name.
+  Each page margin is listed on its own.
+- Excel: a changed "fit to page" page count is now also found in `.xls` files
+  that carry no printer settings.
+- Excel: saving an `.xls` file no longer reports `Workbook#<sheet>/records` as
+  changed because Excel rebuilt its internal cache (the EntExU2 record) or
+  stored the current printer's own driver settings. The latter were already
+  left out for `.xlsx`. Paper size, orientation, scale and margins are still
+  compared.
+  Workbooks with charts can still report `charts` and `drawings` after a plain
+  save.
+
 ## [0.4.2] - 2026-12-25
 
 ### Fixed
@@ -361,7 +384,8 @@ Initial release.
 - GitHub Action in `action/` and an agent skill in
   `skills/office-document-regression/`.
 
-[Unreleased]: https://github.com/kousunh/TemplateGate/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/kousunh/TemplateGate/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/kousunh/TemplateGate/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/kousunh/TemplateGate/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/kousunh/TemplateGate/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kousunh/TemplateGate/compare/v0.3.1...v0.4.0

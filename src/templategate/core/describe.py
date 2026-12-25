@@ -51,15 +51,18 @@ def field_delta(old: Any, new: Any) -> dict[str, tuple[Any, Any]]:
 
 
 def describe_delta(delta: Mapping[str, tuple[Any, Any]],
-                   subject_key: str) -> DeltaDetail:
+                   subject_key: str,
+                   limit: int | None = _MAX_FIELDS) -> DeltaDetail:
     """"cell format changed: numfmt '#,##0' -> '#,##0,'".
 
     Returns the pieces rather than the sentence: the same delta has to come
     out as English for the JSON contract and as whatever the reader asked for
     in the report, and only the caller's locale decides which.
+
+    Fields past ``limit`` are only counted; ``None`` names every one.
     """
     names = list(delta)
-    shown = names[:_MAX_FIELDS]
+    shown = names[:limit]
     fields = [(name, delta[name][0], delta[name][1]) for name in shown]
     return DeltaDetail(subject_key, fields, len(names) - len(shown))
 

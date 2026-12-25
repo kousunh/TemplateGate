@@ -53,9 +53,10 @@ BOF, EOF, CONTINUE = 0x0809, 0x000A, 0x003C
 BOUNDSHEET = 0x0085
 FORMULA, ARRAY, SHRFMLA, TABLE = 0x0006, 0x0221, 0x04BC, 0x0236
 PROTECT, PASSWORD, OBJPROTECT, SCENPROTECT = 0x0012, 0x0013, 0x0063, 0x00DD
-HEADER, FOOTER, SETUP = 0x0014, 0x0015, 0x00A1
+HEADER, FOOTER, SETUP, WSBOOL = 0x0014, 0x0015, 0x00A1, 0x0081
 LEFTMARGIN, RIGHTMARGIN, TOPMARGIN, BOTTOMMARGIN = 0x0026, 0x0027, 0x0028, 0x0029
 CALCMODE = 0x000D
+PLS = 0x004D
 SUPBOOK = 0x01AE
 DV, DVAL = 0x01BE, 0x01B2
 CONDFMT, CF, CONDFMT12, CF12, CFEX = 0x01B0, 0x01B1, 0x0879, 0x087A, 0x087B
@@ -75,6 +76,9 @@ _MODELLED = frozenset({
     0x00C1, 0x00E2, 0x0042, 0x0161, 0x013D, 0x009C, 0x00DA, 0x0160,
     0x008C, 0x0017, 0x0023, 0x005A, 0x0059, 0x01C1, 0x088C, 0x01C0,
     0x0863, 0x00DE, 0x0897,
+    # EntExU2: Excel's own cache, there "for performance reasons only" and to
+    # be ignored by readers ([MS-XLS] 2.4.102).  Rewritten on save.
+    0x01C2,
     # Who last saved the file, and the window it was saved from.
     0x005C, 0x003D, 0x023E, 0x0041, 0x001D, 0x00A0, 0x088B, 0x01BA,
     # Cell records, formulas and their caches (compared cell by cell).
@@ -85,9 +89,9 @@ _MODELLED = frozenset({
     0x0031, 0x041E, 0x00E0, 0x087D, 0x087C, 0x0293, 0x0892, 0x0092, 0x088E,
     0x0022, 0x0018,
     # Rows, columns, merges and the sheet's view switches.
-    0x0208, 0x007D, 0x0055, 0x0225, 0x0099, 0x00E5, 0x0080, 0x0081,
+    0x0208, 0x007D, 0x0055, 0x0225, 0x0099, 0x00E5, 0x0080,
     # Page setup and protection (compared as print settings / protection).
-    HEADER, FOOTER, SETUP, LEFTMARGIN, RIGHTMARGIN, TOPMARGIN, BOTTOMMARGIN,
+    HEADER, FOOTER, SETUP, WSBOOL, LEFTMARGIN, RIGHTMARGIN, TOPMARGIN, BOTTOMMARGIN,
     0x0083, 0x0084, 0x002A, 0x002B, 0x0082, 0x001B, 0x001A,
     PROTECT, PASSWORD, OBJPROTECT, SCENPROTECT,
     # Calculation settings; the calc mode is compared as a workbook setting.
@@ -538,6 +542,7 @@ class _SheetRecords:
                            "scenarios": False, "password": False}
         self.header_footer: dict[str, dict] = {}
         self.setup: dict[str, object] = {}
+        self.fit_to_page = False
         self.margins = {"left": 0.75, "right": 0.75, "top": 1.0, "bottom": 1.0,
                         "header": 0.5, "footer": 0.5}
         self.calc_mode: str | None = None
@@ -582,6 +587,9 @@ class _SheetRecords:
                 if sections:
                     self.header_footer["oddHeader" if rid == HEADER
                                        else "oddFooter"] = sections
+            elif rid == WSBOOL and len(body) >= 2:
+                (flags,) = struct.unpack_from("<H", body, 0)
+                self.fit_to_page = bool(flags & 0x0100)  # fFitToPage
             elif rid == SETUP and len(body) >= 34:
                 self._read_setup(body)
             elif rid in (LEFTMARGIN, RIGHTMARGIN, TOPMARGIN, BOTTOMMARGIN) and len(body) >= 8:
@@ -627,15 +635,14 @@ class _SheetRecords:
         paper, scale, _start, fit_w, fit_h, flags = struct.unpack_from("<HHHHHH", body, 0)
         header, footer = struct.unpack_from("<dd", body, 16)
         self.margins["header"], self.margins["footer"] = header, footer
+        self.setup = {"fit_to_width": fit_w, "fit_to_height": fit_h}
         if flags & 0x04:  # fNoPls: the printer fields were never set
             return
-        self.setup = {
+        self.setup.update({
             "orientation": "portrait" if flags & 0x02 else "landscape",
             "paper_size": paper,
             "scale": scale,
-            "fit_to_width": fit_w,
-            "fit_to_height": fit_h,
-        }
+        })
 
     # -- data validation -------------------------------------------------
     def _read_validation(self, body: bytes) -> None:
@@ -739,6 +746,22 @@ def _external_links(stream: bytes) -> list[str]:
         # separators; strip them to something a reader recognises.
         links.append("".join(ch if ord(ch) >= 0x20 else "/" for ch in path).strip("/"))
     return links
+
+
+def _without_printer_data(records):
+    """The records minus the printer driver's own settings (PLS).
+
+    Excel rewrites them from whichever printer is at hand when it lays the
+    pages out.  An .xlsx keeps the same data in xl/printerSettings/, which is
+    not compared either.  Paper, orientation, scale and margins have records
+    of their own and stay in.
+    """
+    in_printer_data = False
+    for record in records:
+        rid = record[0]
+        in_printer_data = rid == PLS or (in_printer_data and rid == CONTINUE)
+        if not in_printer_data:
+            yield record
 
 
 def _globals_records(stream: bytes) -> dict[str, list[bytes]]:
@@ -918,11 +941,12 @@ def _print_settings(records: _SheetRecords, builtin: dict) -> dict:
     setup = records.setup
     titles = builtin.get("Print_Titles")
     return {
+        "fit_to_page": records.fit_to_page,
         "orientation": setup.get("orientation"),
         "paper_size": setup.get("paper_size"),
         "scale": setup.get("scale"),
-        "fit_to_width": setup.get("fit_to_width"),
-        "fit_to_height": setup.get("fit_to_height"),
+        "fit_to_width": setup.get("fit_to_width", 1),
+        "fit_to_height": setup.get("fit_to_height", 1),
         "print_area": builtin.get("Print_Area"),
         # Rows and columns share one built-in name in .xls; compared together.
         "print_title_rows": titles,
@@ -1041,7 +1065,7 @@ def take_snapshot(path: str | Path) -> dict:
     boundsheets = _sheet_offsets(stream)
     for index, (name, offset, visibility, kind) in enumerate(boundsheets):
         common = {"index": index, "visibility": visibility, "kind": kind}
-        records = list(_substream(stream, offset))
+        records = list(_without_printer_data(_substream(stream, offset)))
         if kind != "worksheet" or name not in xlrd_index:
             # Chart, macro and VBA-module sheets carry no cell grid; their
             # records are fingerprinted so a change still shows up.
